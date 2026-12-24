@@ -1,0 +1,29 @@
+# Local game installation and raw match data
+/Decks/
+OPTCGSim_Data/
+OPTCGSim*/
+OPTCGSim*.exe
+UnityPlayer.dll
+UnityCrashHandler*.exe
+MonoBleedingEdge/
+D3D12/
+TrainingData/
+
+# Generated files and local sessions
+bin/
+obj/
+.runtime/
+.dotnet/
+.nuget/
+.venv/
+.vs/
+__pycache__/
+*.py[cod]
+*.user
+.env
+logs/
+*.jsonl
+checkpoints/
+*.pt
+*.pth
+*.onnx

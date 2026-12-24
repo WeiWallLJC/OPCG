@@ -1,0 +1,9 @@
+* text=auto
+*.cmd text eol=crlf
+*.cs text eol=lf
+*.py text eol=lf
+*.html text eol=lf
+*.tsv text eol=lf
+*.deck text eol=lf
+*.md text eol=lf
+*.json text eol=lf

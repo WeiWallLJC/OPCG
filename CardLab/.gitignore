@@ -1,0 +1,9 @@
+bin/
+obj/
+.dotnet/
+.runtime/
+.nuget/
+__pycache__/
+logs/
+*.user
+*.tmp
