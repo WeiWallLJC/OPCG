@@ -7,6 +7,15 @@ internal sealed partial class Referee
         if(i<0)i=list.Count-1;
         string id=list[i];list.RemoveAt(i);return id;
     }
+    // Public, deterministic conclusions. The actor may see the same ruling
+    // before committing the action. Neither helper consults a hidden card.
+    (int Winner,string Reason)? BlockResult()=>
+        s.Sides.Any(side=>side.Life.Count==0) &&
+        s.Sides[s.Owner].Board.Any(u=>ActiveText(u)?.BlockWin==true)
+            ? (s.Owner,"blockWin") : null;
+    (int Winner,string Reason)? AcceptedDamageResult()=>
+        s.Sides[s.DamagedSeat].Life.Count==0 ? (1-s.DamagedSeat,"damage") : null;
+
     void Win(int seat,string reason,bool atEnd=false)
     {
         if(reason=="deckOut" && pool[s.Sides[1-seat].Leader.Id].Modifiers?.DelayDeckOut==true && !atEnd){
@@ -47,6 +56,7 @@ internal sealed partial class Referee
         for(int i=0;i<2;i++){
             var p=s.Sides[i];
             p.Leader=new(i+1,decks[i].Leader,0);
+            p.StartingDeck=Side.MainDeckCounts(decks[i]);
             if(uniqueDon)p.Bind(new DonPool(i,pool[p.Leader.Id].DonDeckSize??10));
             p.Draw=[..decks[i].Cards];s.Shuffle(p.Draw);
             Draw(i,5,false);
@@ -169,6 +179,12 @@ internal sealed partial class Referee
         }
     }
     bool OnPlaySuppressed(Side p)=>p.OnPlayLocked || ActiveText(p.Leader)?.SuppressOwnOnPlay==true;
+    bool CanQueue(int seat,Piece unit,Ability a,int? previousAttached=null)=>
+        !unit.Silenced && (a.When!=Timing.Played || !OnPlaySuppressed(s.Sides[seat])) &&
+        (a.Plan?.Once!=true || !(a.When==Timing.DamageOrKO?unit.DamagedOnce:unit.Reacted)) &&
+        Enabled(seat,a,previousAttached??unit.Attached) &&
+        (a.Plan?.SourceMinPower==null || Power(unit,seat)>=a.Plan.SourceMinPower) &&
+        (a.Plan?.UniqueName!=true || !s.Sides[seat].Board.Any(u=>u!=unit && pool[u.Id].SameName(pool[unit.Id])));
     void Enqueue(int seat,Piece unit,Timing timing,int? previousAttached=null,int? rival=null,string? playedBy=null,bool fromTrash=false)
     {
         if(timing==Timing.Played)UpdateSilence(s.Sides[seat]);
@@ -188,11 +204,7 @@ internal sealed partial class Referee
                 if(At(pool[observer.Id],Timing.EnemyEntry)!=null && !s.Queue.Any(q=>q.Uid==observer.Uid && q.Ability.When==Timing.EnemyEntry))
                     Enqueue(1-seat,observer,Timing.EnemyEntry);
         }
-        if(timing==Timing.Played && OnPlaySuppressed(s.Sides[seat]))return;
-        if(!unit.Silenced && At(pool[unit.Id],timing) is {} a &&
-            (a.Plan?.Once!=true || !(timing==Timing.DamageOrKO?unit.DamagedOnce:unit.Reacted)) && Enabled(seat,a,previousAttached??unit.Attached)
-            && (a.Plan?.SourceMinPower==null || Power(unit,seat)>=a.Plan.SourceMinPower)
-            && (a.Plan?.UniqueName!=true || !s.Sides[seat].Board.Any(u=>u!=unit && pool[u.Id].SameName(pool[unit.Id]))))
+        if(At(pool[unit.Id],timing) is {} a && CanQueue(seat,unit,a,previousAttached))
         {
             // The active player's on-play effect precedes reactions such as Sugar.
             int pos=timing==Timing.Played && seat==s.Owner?s.Queue.FindIndex(q=>q.Ability.When==Timing.EnemyEntry):-1;
@@ -348,7 +360,9 @@ internal sealed partial class Referee
     {
         int seat=s.DamagedSeat;
         var p=s.Sides[seat];
-        while(s.Damage>0){
+        // A trigger can spend the last Life before Double Attack resumes.
+        // This is still one hit. Only a new damage event checks for defeat.
+        while(s.Damage>0 && p.Life.Count>0){
             bool known=PublicLife(p,p.Life.Count-1);
             bool replace=RedirectLife(p,p.Life.Count-1);
             s.Damage--;string id=PopLife(p,p.Life.Count-1,damage:true);
@@ -368,6 +382,7 @@ internal sealed partial class Referee
             if(s.Queue.Count!=0)Continue("lifeTrigger");
             return;
         }
+        s.Damage=0;
         FlushZeroLife(seat);
         if(s.DamageDraw is int owner){s.DamageDraw=null;AfterDamage(owner);}
         if(s.Direct is {} resume){
@@ -453,8 +468,8 @@ internal sealed partial class Referee
         case "block":
             RestUnit(seat,Unit(a.Source),causedBy:-1);s.Fight=s.Fight! with {To=a.Source};s.Phase="counter";
             BattleStart();
-            if(s.Sides.Any(side=>side.Life.Count==0) && s.Sides[s.Owner].Board.Any(u=>ActiveText(u)?.BlockWin==true))
-                Win(s.Owner,"blockWin");
+            if(BlockResult() is {} result)
+                Win(result.Winner,result.Reason);
             else {Enqueue(seat,Unit(a.Source),Timing.Blocked);EnemyResponds(seat,true);if(s.Queue.Count>0)Continue("counter");}
             break;
         case "counter":case "counterEvent":

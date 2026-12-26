@@ -153,8 +153,7 @@ internal sealed class CardLibrary
             throw new RuleException("review_changed","关键词不匹配 "+pair.Key);
         foreach(var id in reviewed.Keys.Concat(packs.Keys))if(!Ready.ContainsKey(id) || reviewed.ContainsKey(id)&&checkedBy[id]!="译码与卡面逐张核对")
             throw new RuleException("review_changed","缺少登记效果 "+id);
-        var validation=Pair("ace","shanks");
-        Rulebook.Validate(validation with {Cards=Ready.Values.ToArray()});
+        Rulebook.ValidateCards(Ready.Values);
     }
 
     public Setup Build(Deck left,Deck right,bool experimental=false)
@@ -173,28 +172,18 @@ internal sealed class CardLibrary
         Rulebook.Validate(setup);
         return setup;
     }
-    public Setup Pair(string player,string opponent)
-    {
-        Deck Read(string name)=>LocalCatalog.ReadDeck(Path.Combine(directory,name.StartsWith("st")?"starters":"decks",name+".deck"));
-        return Build(Read(player),Read(opponent));
-    }
 
-    public Setup SaboTrial()
-    {
-        var original=LocalCatalog.ReadDeck(Path.Combine(directory,"decks","sabo.deck"),48);
-        return Build(new(original.Leader,[..original.Cards,"OP04-016","OP04-016"]),
-            LocalCatalog.ReadDeck(Path.Combine(directory,"decks","shanks.deck")));
-    }
-
-    static string Description(Card card)=>System.Text.Json.JsonSerializer.SerializeToElement(
+    internal static string Description(Card card)=>System.Text.Json.JsonSerializer.SerializeToElement(
         Referee.Describe(card),Wire.Json).GetProperty("description").GetString()!;
 
     public object Report(string? output)
     {
         var belongs=new Dictionary<string,List<string>>();
-        var lists=new[]{"decks","starters"}.SelectMany(d=>Directory.GetFiles(Path.Combine(directory,d),"*.deck")).Order().Select(path=>{
+        var market=Path.Combine(directory,"market");
+        var files=Directory.Exists(market)?Directory.GetFiles(market,"*.deck"):Array.Empty<string>();
+        var lists=files.Order(StringComparer.Ordinal).Select(path=>{
             var name=Path.GetFileNameWithoutExtension(path);
-            string[] ids=File.ReadLines(path).Where(x=>x.Contains('x')).Select(x=>x.Split('x')[1]).Distinct().ToArray();
+            string[] ids=File.ReadLines(path).Where(x=>x.Contains('x')).Select(x=>x.Split('x')[1].Trim()).Distinct().ToArray();
             foreach(var id in ids){
                 if(!belongs.ContainsKey(id))belongs[id]=[];
                 belongs[id].Add(name);

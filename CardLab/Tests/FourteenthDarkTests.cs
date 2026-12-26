@@ -4,8 +4,36 @@ namespace CardLab;
 
 internal static class FourteenthDarkTests
 {
+    static void DoubleAttackAfterLifeCost()
+    {
+        foreach(bool extra in new[]{false,true}){
+            var t=new Table();
+            t.Them.Life=extra?["ST01-003","ST01-004","OP14-104"]:["ST01-004","OP14-104"];
+            t.Them.Trash.Add("OP11-106");
+            t.Us.Leader.DoubleAttack=true;
+            t.Do("attack",m=>m.Source==1 && m.Target==2);
+            t.Do("pass");t.Do("resolve");
+            Check(t.S.Damage==1 && t.S.RevealedToOwner=="OP14-104","Moria triggers on the first life");
+            t.Do("trigger");t.Do("fromTrash",m=>m.Amount==1);
+            t.Do("takeLife",m=>m.Target==1);t.Do("select",m=>m.Target<0);
+            Check(t.Them.Hand.SequenceEqual(["ST01-004"]),"Zeus actually paid life");
+            if(extra){
+                Check(t.S.Phase=="trigger" && t.S.RevealedToOwner=="ST01-003","second damage still applies when life remains");
+                t.Do("take");
+            }
+            Check(t.Them.Life.Count==0 && t.S.Winner<0 && t.S.Damage==0 && t.S.Phase=="main"
+                  && t.S.Actor==0 && t.S.RevealedToOwner==null,"finish double attack without rechecking lethal");
+            var next=t.Spawn(t.Us,"ST01-012");
+            next.TurnPower=10000;
+            t.Do("attack",m=>m.Source==next.Uid && m.Target==2);
+            t.Do("pass");t.Do("resolve");
+            Check(t.S.Winner==0 && t.S.Reason=="damage","a new hit at zero life still wins");
+        }
+    }
+
     public static void Run(){
         Validate(FourteenthDark.Ids);
+        DoubleAttackAfterLifeCost();
         var t=new Table();t.Us.Trash.Add("OP14-082");Trigger(t,"OP14-082");
         Check(!t.Moves.Any(m=>m.Amount==2),"cannot select triggering copy");
         t.Do("fromTrash",m=>m.Amount==1);Check(t.Us.Board.Single().Rested,"revive rested");

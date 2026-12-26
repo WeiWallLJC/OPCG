@@ -12,6 +12,14 @@ internal sealed partial class Referee(Dictionary<string,Card> cards,State state)
     bool Enabled(int seat,Ability a,int attached=0)=>attached>=a.MinAttached &&
         s.Sides[seat].Hand.Count<=a.MaxHand && Gate(seat,a) && (s.Sides[seat].Active>=a.DonCost ||
             a.Plan?.AllowDiscardInstead==true && s.Sides[seat].Hand.Count>0);
+    // Field activations can reserve a DON payment for the first effect window.
+    // Check affordability here, but keep the physical DON selection in that window.
+    // An alternative mode can be cheaper. Events and queued effects are separate.
+    static bool CanStartFieldEffect(EffectPlan? plan,int activeAfterCost)
+    {
+        if(plan?.Steps[0] is not {Op:Operation.PayDon} fee || activeAfterCost>=fee.Count)return true;
+        return plan.Alternative is {} other && (other[0].Op!=Operation.PayDon || activeAfterCost>=other[0].Count);
+    }
     IEnumerable<int> Targets(int seat,Ability a,int uid)
     {
         switch(a.Aim){
@@ -28,7 +36,18 @@ internal sealed partial class Referee(Dictionary<string,Card> cards,State state)
         }
     }
     string Name(int uid)=>uid<0?"":$"{Unit(uid).Id} #{uid}";
-    public Choice[] Legal()
+    public Choice[] Legal()=>Legal(false);
+    // Only Game.Load may reconstruct an old unpaid activation, and only
+    // when it is immediately followed by the forced cancellation.
+    internal Choice? UnpaidActivationForReplay(string key)
+    {
+        if(s.Phase!="main" || !key.StartsWith("activate:",StringComparison.Ordinal))return null;
+        var move=Legal(true).FirstOrDefault(m=>m.Key==key && m.Hand<0 && m.Cost==0);
+        if(move==null || At(pool[Unit(move.Source).Id],Timing.Main)?.Plan is not
+            {Alternative:null,Steps:[{Op:Operation.PayDon} fee,..]} || Mine.Active>=fee.Count)return null;
+        return move;
+    }
+    Choice[] Legal(bool replayUnpaid)
     {
         List<Choice> moves=[];
         void Add(string kind,string text,int src=-1,int hand=-1,int target=-1,int amount=0,int cost=0)
@@ -92,10 +111,10 @@ internal sealed partial class Referee(Dictionary<string,Card> cards,State state)
                     && (a.Plan?.UniqueName!=true || !me.Board.Any(x=>x!=u && pool[x.Id].SameName(card)))
                     && (a.Plan?.SourceMinPower==null || Power(u,s.Actor)>=a.Plan.SourceMinPower)
                     && !(FieldCost(u)<a.Plan?.SourceMinCost) && (a.Plan?.Steps[0].Op!=Operation.RestSelf || CanRest(u))){
-                    if(a.Plan?.AllowDiscardInstead==true){
+                    if(a.Plan?.AllowDiscardInstead==true && CanStartFieldEffect(a.Plan,me.Active)){
                         for(int h=0;h<me.Hand.Count;h++)Add("activate",$"发动 {u.Id} · 丢弃 {me.Hand[h]}",u.Uid,h);
                     }
-                    if(me.Active>=a.DonCost)EffectActions("activate","发动 "+u.Id+
+                    if(me.Active>=a.DonCost && (replayUnpaid || CanStartFieldEffect(a.Plan,me.Active-a.DonCost)))EffectActions("activate","发动 "+u.Id+
                         (a.DonCost>0?$" · 支付 {a.DonCost} 咚":""),u.Uid,-1,a,a.DonCost);
                 }
                 if(u==me.Stage)continue;

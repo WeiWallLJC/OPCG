@@ -44,7 +44,8 @@ def don_combinations(action: Json) -> Iterator[list[int] | None]:
         raise ProtocolError("Malformed DON candidate list") from exc
     count = spec.get("count")
     if (type(count) is not int or not 1 <= count <= len(eligible) <= 10
-            or spec.get("zone") not in ("active", "rested", "field", "attached")
+            or spec.get("zone") not in ("active", "rested", "field", "attached", "cost")
+            or (spec.get("zone") == "cost" and spec.get("destination") != "attached")
             or spec.get("destination") not in ("active", "rested", "attached", "deck")
             or (spec.get("zone") == "field") != (spec.get("destination") == "deck")):
         raise ProtocolError("Malformed DON choice")

@@ -307,14 +307,14 @@ internal sealed partial class Referee
         }
         return new{c.Id,c.Kind,c.Power,c.Counter,c.Cost,c.Colors,c.Keywords,c.Life,c.Abilities,c.Passive,c.Traits,c.Name,c.Aliases,c.Attribute,c.Modifiers,c.DeckTrait,c.MaxDeckCost,c.MaxDeckEventCost,c.DonDeckSize,description=string.Join("，",info)};
     }
-    public object Project(int seat,int revision,bool judge,Choice[] legal)
+    public object Project(int seat,int revision,bool judge,Choice[] legal,bool includeCards=true,bool includeStartingDeck=true)
     {
         int mine=seat==1?1:0;
-        HashSet<string> ids=new(StringComparer.Ordinal);
+        HashSet<string>? ids=includeCards?new(StringComparer.Ordinal):null;
         object SideView(int who){
             var p=s.Sides[who];
             object UnitView(Piece u){
-                ids.Add(u.Id);
+                ids?.Add(u.Id);
                 return new{u.Uid,u.Id,power=Power(u,who),basePower=BasePower(u),keywords=Keywords(u,who),
                     cost=FieldCost(u),u.TurnCost,u.ThroughCost,u.AttackTax,u.CharacterRush,u.ExtraAttribute,u.Silenced,u.SilenceThrough,u.TimedKeywords,u.PreventedRivalKO,u.DamagedOnce,
                     unblockable=Unblockable(u),canAttackActive=CanAttackActive(u),u.BattledCharacter,u.BlockAttackThroughCost,u.CombatBase,u.GivenThisTurn,KOShield=u.KOShield||s.Fight?.Shielded?.Contains(u.Uid)==true,effectShield=u.EffectShieldThrough>0||u.AllEffectsShieldEnd>0,rivalEffectShield=u.RivalEffectsShieldEnd>0,u.DiscardShield,u.SavedOnce,battleShield=u.BattleShieldThrough>0||u.GroupBattleShield>0,
@@ -322,31 +322,33 @@ internal sealed partial class Referee
                     u.Rested,u.Attached,u.Used,u.Frozen,u.Rush,fresh=u.Born==s.Turn && u!=p.Leader};
             }
             bool show=judge||seat==who;
-            ids.UnionWith(p.Trash);
-            if(show)ids.UnionWith(p.Hand);
+            var startingDeck=includeStartingDeck && !judge && seat==who?p.StartingDeck:null;
+            if(startingDeck!=null)ids?.UnionWith(startingDeck.Keys);
+            ids?.UnionWith(p.Trash);
+            if(show)ids?.UnionWith(p.Hand);
             bool deckSearch=(s.Look?.Step.Op is Operation.DeployFromDeck or Operation.SearchDeck) && s.Look.Effect.Owner==who;
             var search=show && s.Look is {} top && top.Effect.Owner==who?
                 (deckSearch?p.Draw.Order(StringComparer.Ordinal).ToArray():Top(who,top.Count)):null;
             var knownTop=show && p.KnownTop>0?Top(who,p.KnownTop):p.RivalTop && seat==1-who?Top(who,1):null;
             var shownHand=judge || seat==1-who?p.SeenByRival:p.ShownHand;
             string? publicTop=p.PublicTop?p.Draw[^1]:null;
-            if(publicTop!=null)ids.Add(publicTop);
-            if(knownTop!=null)ids.UnionWith(knownTop);
+            if(publicTop!=null)ids?.Add(publicTop);
+            if(knownTop!=null)ids?.UnionWith(knownTop);
             var knownBottom=show && p.KnownBottom>0?p.Draw.Take(p.KnownBottom).Reverse().ToArray():null;
-            if(search!=null)ids.UnionWith(search);
-            if(knownBottom!=null)ids.UnionWith(knownBottom);
-            if(shownHand!=null)ids.UnionWith(shownHand);
+            if(search!=null)ids?.UnionWith(search);
+            if(knownBottom!=null)ids?.UnionWith(knownBottom);
+            if(shownHand!=null)ids?.UnionWith(shownHand);
             var knownLife=Enumerable.Range(0,p.Life.Count).Reverse()
                 .Where(i=>KnownLifeAt(p,i,who,seat,s.LifeLook) || judge && (p.KnownToSelf?.Contains(i)==true||p.KnownToRival?.Contains(i)==true))
                 .Select(i=>new{position=p.Life.Count-i,id=p.Life[i],faceUp=FaceUp(p,i),isPublic=PublicLife(p,i)}).ToArray();
             var inspectedLife=show && s.LifeLook is {} looking && looking.Viewer==who?
                 new{seat=looking.Seat,id=s.Sides[looking.Seat].Life[^1]}:null;
-            if(inspectedLife!=null)ids.Add(inspectedLife.id);
-            ids.UnionWith(knownLife.Select(l=>l.id));
+            if(inspectedLife!=null)ids?.Add(inspectedLife.id);
+            ids?.UnionWith(knownLife.Select(l=>l.id));
             string? viewed=(show||s.RevealedPublic) && s.DamagedSeat==who?s.RevealedToOwner:null;
-            if(viewed!=null)ids.Add(viewed);
+            if(viewed!=null)ids?.Add(viewed);
             return new{seat=who,don=p.Don?.Cards,leader=UnitView(p.Leader),board=p.Board.Select(UnitView).ToArray(),stage=p.Stage==null?null:UnitView(p.Stage),
-                deckCount=p.Draw.Count,handCount=p.Hand.Count,hand=show?p.Hand.ToArray():null,life=p.Life.Count,viewed,
+                deckCount=p.Draw.Count,startingDeck,handCount=p.Hand.Count,hand=show?p.Hand.ToArray():null,life=p.Life.Count,viewed,
                 search,knownTop,publicTop,deckSearch,knownBottom,knownLife,inspectedLife,viewedPublic=s.RevealedPublic&&s.DamagedSeat==who,shownHand,p.HandDeployLocked,p.CharacterReadyDonLocked,p.BlockPlayFromCost,p.PaidPlayLocked,p.HighestEvent,p.RestAtMain,p.TurnsTaken,p.DeckOutPending,p.NoOwnLifeToHand,p.LeaderTargetLocked,p.HandTrashed,p.LostLife,p.CharacterKO,p.OwnEffectDrawLocked,p.BlockersLocked,p.NextPlayDiscount,
                 p.OnPlayLocked,onPlaySuppressed=OnPlaySuppressed(p),
                 atEnd=s.AtEnd?.Where(q=>q.Owner==who).Select(q=>new{q.Id,q.Uid,description=Effects.Describe(q.Ability.Plan!.Steps[0])}).ToArray(),
@@ -356,11 +358,13 @@ internal sealed partial class Referee
         }
         var me=SideView(mine);var other=SideView(1-mine);
         var events=s.Events.Where(e=>e.Audience<0||judge||e.Audience==seat).ToArray();
-        foreach(var e in events)if(e.Card!=null)ids.Add(e.Card);
+        foreach(var e in events)if(e.Card!=null)ids?.Add(e.Card);
         var f=s.Fight;
         return new{revision,seat,s.Turn,s.ExtraTurns,s.Actor,s.Winner,s.Reason,s.Phase,turnOwner=s.Owner,me,other,events,
             actions=judge||seat==s.Actor&&seat>=0?legal:[],pending=VisibleQueue(),
+            choiceFacts=judge||seat==s.Actor&&seat>=0?ChoiceFacts(legal):null,
+            ruleFacts=judge||seat==s.Actor&&seat>=0?RuleFacts(legal):null,
             battle=f==null?null:new{attacker=f.From,target=f.To,attackPower=Power(Unit(f.From),s.Owner),defensePower=Power(Unit(f.To),1-s.Owner)},
-            cards=ids.Order(StringComparer.Ordinal).ToDictionary(id=>id,id=>Describe(pool[id]))};
+            cards=ids?.Order(StringComparer.Ordinal).ToDictionary(id=>id,id=>Describe(pool[id]))};
     }
 }

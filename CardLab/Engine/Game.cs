@@ -57,6 +57,8 @@ public sealed partial class Game
     readonly State state;
     readonly Referee referee;
     readonly Game? parent;
+    // A sampled search branch has its own root, even when sampled at revision 0.
+    readonly int? sampledAt;
     readonly Choice? last;
     readonly JsonElement? analysis;
     readonly int first,seed;
@@ -86,28 +88,31 @@ public sealed partial class Game
     Game(Game prev,Choice action,JsonElement? notes)
     {
         setup=prev.setup;cards=prev.cards;first=prev.first;seed=prev.seed;source=prev.source;rules=prev.rules;
-        Revision=prev.Revision+1;parent=prev;last=action;analysis=notes?.Clone();
+        Revision=prev.Revision+1;parent=prev;sampledAt=prev.sampledAt;last=action;analysis=notes?.Clone();
         state=prev.state.Copy();
         referee=new(cards,state);referee.Apply(action);
         choices=new(referee.Legal);
     }
-    public Game Step(int seat,int revision,string key,JsonElement? notes=null,int[]? donIds=null)
+    public Game Step(int seat,int revision,string key,JsonElement? notes=null,int[]? donIds=null)=>
+        Advance(seat,revision,key,notes,donIds,null);
+    Game Advance(int seat,int revision,string key,JsonElement? notes,int[]? donIds,Choice? legacyActivation)
     {
         if(revision!=Revision)throw new RuleException("stale","操作序号过期");
         if(state.Winner>=0||seat!=state.Actor)throw new RuleException("actor","当前不能由此座位决策");
         if(Revision>=Limit)throw new RuleException("limit","达到步骤上限，本局未完成，不得标记为胜负");
-        var move=choices.Value.FirstOrDefault(x=>x.Key==key)??throw new RuleException("illegal","当前没有此操作");
+        var move=legacyActivation??choices.Value.FirstOrDefault(x=>x.Key==key)??throw new RuleException("illegal","当前没有此操作");
         if(notes!=null && (notes.Value.ValueKind!=JsonValueKind.Object || notes.Value.GetRawText().Length>65536))
             throw new RuleException("analysis","决策附注应为不超过 64 Ki 字符的 JSON 对象");
         return new Game(this,Referee.Specify(move,donIds),notes);
     }
     public Game Undo(int count=1)
     {
-        if(count<0||count>Revision)throw new RuleException("range","无法回到指定步骤");
+        if(count<0||count>Revision-(sampledAt??0))throw new RuleException("range","无法回到指定步骤");
         var p=this;for(int i=0;i<count;i++)p=p.parent!;return p;
     }
     internal Game[] Path()
     {
+        if(sampledAt!=null)throw new RuleException("sampled","采样分支不能导出为真实对局或复盘");
         var history=new Game[Revision+1];
         for(Game? x=this;x!=null;x=x.parent)history[x.Revision]=x;
         return history;
@@ -118,7 +123,12 @@ public sealed partial class Game
         if(seat is not (-1 or 0 or 1))throw new RuleException("seat","观察座位错误");
         return JsonSerializer.SerializeToElement(View(seat),Wire.Json);
     }
-    internal object View(int seat,bool judge=false)=>referee.Project(seat,Revision,judge,choices.Value);
+    internal object View(int seat,bool judge=false,bool includeStartingDeck=true)=>
+        referee.Project(seat,Revision,judge,choices.Value,includeStartingDeck:includeStartingDeck);
+    // Used only by the local protocol. Serialize once at the outer batch boundary.
+    internal object Decision(bool compact)=>state.Winner>=0
+        ? new{state.Actor,Revision,state.Winner,state.Turn,state.Phase,state.Reason}
+        : referee.Project(state.Actor,Revision,false,choices.Value,includeCards:!compact);
     string Check()=>Revision==0?Wire.ReplayDigest(new{setup,first,seed,source,state},rules):
         Wire.ReplayDigest(new{Revision,state,last},rules);
     public Record Export()
@@ -133,11 +143,26 @@ public sealed partial class Game
             throw new RuleException("version","不兼容的重放版本或长度");
         Game g=new(log.Setup,log.First,log.Seed,log.Source,log.Rules);
         if(g.Check()!=log.Initial)throw new RuleException("initial","初始状态不匹配");
-        foreach(var entry in log.Steps){
+        void ReadStep(Entry entry,Choice? legacyActivation=null){
             if(entry==null)throw new RuleException("entry","缺失决策");
-            g=g.Step(entry.Seat,entry.Revision,entry.Key,entry.Analysis,entry.DonIds);
+            g=g.Advance(entry.Seat,entry.Revision,entry.Key,entry.Analysis,entry.DonIds,legacyActivation);
             if((entry.DonIds==null)!=(g.last!.DonIds==null))throw new RuleException("don","咚支付记录不完整");
             if(g.Check()!=entry.Check)throw new RuleException("diverged",$"第 {g.Revision} 步与原记录不符");
+        }
+        for(int i=0;i<log.Steps.Length;i++){
+            var entry=log.Steps[i]??throw new RuleException("entry","缺失决策");
+            if(i+1<log.Steps.Length && entry.Key?.StartsWith("activate:",StringComparison.Ordinal)==true &&
+               g.choices.Value.All(m=>m.Key!=entry.Key) && g.referee.UnpaidActivationForReplay(entry.Key) is {} old){
+                // Retain both original frames and checksums. The only permitted
+                // transition must restore the entire state except per-step events.
+                var before=g.state;
+                ReadStep(entry,old);
+                if(g.choices.Value is not [{Kind:"decline"} only] || only.Source!=old.Source ||
+                   log.Steps[i+1]?.Key!=only.Key)throw new RuleException("illegal","原记录缺少强制取消操作");
+                ReadStep(log.Steps[++i]);
+                if(Wire.Digest(before.Copy())!=Wire.Digest(g.state.Copy()))
+                    throw new RuleException("diverged","原记录取消后场面不一致");
+            }else ReadStep(entry);
         }
         return g;
     }
@@ -151,7 +176,7 @@ public sealed partial class Game
                 decision=!include?null:new{x.last!.Key,x.last.Label,x.last.DonIds,seat=x.parent!.state.Actor,
                     revision=x.Revision-1,analysis=judge?x.analysis:null},
                 privateState=judge?x.state:null,
-                views=judge?new{p0=x.View(0),p1=x.View(1),@public=x.View(-1)}:null};
+                views=judge?new{p0=x.View(0,includeStartingDeck:false),p1=x.View(1,includeStartingDeck:false),@public=x.View(-1)}:null};
         }
         return new{schema=JournalSchema,rules,audience,format=setup.Format,frames=Path().Select(Frame),
             replay=judge?Export():null};

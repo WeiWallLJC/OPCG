@@ -70,7 +70,7 @@ def _view(frame: Json, seat: int, revision: int) -> Json:
     if (v["seat"] != seat or v["revision"] != revision or
             v["me"]["seat"] != seat or v["other"]["seat"] != 1 - seat or
             {"privateState", "replay", "analysis", "seed", "setup", "check"}.intersection(v) or
-            {"hand", "viewed"}.intersection(v["other"]) or
+            {"hand", "viewed", "startingDeck"}.intersection(v["other"]) or
             any(e["audience"] not in (-1, seat) for e in v["events"]) or
             bool(v["actions"]) != (v["actor"] == seat)):
         raise ProtocolError("座位视角或可见范围异常")

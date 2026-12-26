@@ -21,10 +21,74 @@ internal static class CostWindowTests
     static int Power(Table t,Piece u)=>Value(t,u,"power");
     static void Pick(Table t,Piece u)=>t.Do("select",m=>m.Target==u.Uid);
     public static void Run(){
+        OpeningDonCosts();
+        UnpaidReplay();
         Auras();
         MainEffects();
         Events();
         Protection();
+    }
+
+    static void OpeningDonCosts(){
+        static void LeaveActive(Table t,int count){
+            var don=t.Us.Don!;
+            don.Move(t.S,0,"active","rested",don.Ids("active").Skip(count).ToArray());
+        }
+        // These main effects require active DON before activation, even though
+        // the separate pay step lets the player choose which DON to rest.
+        foreach(var (id,fee) in new[]{("EB04-032",2),("EB06-001",1),("OP05-119",1),
+            ("OP13-026",1),("OP18-084",4),("P-011",1)}){
+            bool leader=CardLibrary.Current.Value.Ready[id].Kind==CardKind.Leader;
+            var t=new Table(leader?id:"ST01-001");
+            var source=leader?t.Us.Leader:t.Spawn(t.Us,id);
+            LeaveActive(t,fee-1);
+            Check(!t.Moves.Any(m=>m.Kind=="activate" && m.Source==source.Uid),id+" cannot pay");
+            var don=t.Us.Don!;
+            don.Move(t.S,0,"rested","active",[don.Ids("rested").Last()]);
+            var ids=don.Ids("active");
+            t.Do("activate",m=>m.Source==source.Uid);
+            Check(t.Us.Active==fee && t.Moves.Any(m=>m.Kind=="pay" && m.Cost==fee),id+" can pay exact cost");
+            t.Do("pay",don:ids);
+            Check(t.Us.Active==0 && ids.All(i=>don.Ids("rested").Contains(i)),id+" paid once");
+        }
+
+        var discard=new Table("OP17-020");
+        LeaveActive(discard,0);
+        discard.Us.Hand.Add("ST01-003");
+        Check(discard.Moves.Single(m=>m.Kind=="activate").Hand==0,"alternative discard remains available");
+
+        var optional=new Table();
+        LeaveActive(optional,1);
+        optional.Play("OP17-036");
+        Check(optional.Us.Active==0 && optional.Moves.Single().Kind=="decline","optional extra event cost");
+    }
+
+    static void UnpaidReplay(){
+        static void Reject(Func<Game> run,string code){
+            try{run();}catch(RuleException e) when(e.Code==code){return;}
+            throw new InvalidOperationException("unpaid activation accepted: "+code);
+        }
+        var setup=Samples.Demo();
+        int i=Array.FindIndex(setup.Cards,c=>c.Id=="NORTH");
+        setup.Cards[i]=setup.Cards[i] with {Abilities=[new(Timing.Main,Operation.Sequence,1,
+            Plan:new([new(Operation.PayDon,2),new(Operation.Draw)],Once:false))]};
+        var g=new Game(setup,0,14);
+        foreach(string kind in new[]{"keep","keep"})g=g.Step(g.Status.Actor,g.Revision,g.Actions.Single(m=>m.Kind==kind).Key);
+        // Captured with the former field activation check, at one available DON.
+        var start=g.Export();
+        var activate=new Entry(2,0,"activate:1:-1:-1:1","6FDDB21025AF3374E7FEF83C64FE07B0AB56C288CFFEB6AFA52A76A341C5ED1C");
+        var decline=new Entry(3,0,"decline:1:0:0:-","78EB664FB3622270519CDA4F233AC21715BB60A4A79F80181EE3BCB605269FB0");
+        Record Old(params Entry[] steps)=>start with {Steps=[..start.Steps,..steps]};
+        var record=Old(activate,decline);
+        var replay=Game.Load(record);
+        Check(replay.Export().Steps.SequenceEqual(record.Steps),"preserve both historical frames");
+        Reject(()=>g.Step(0,2,activate.Key),"illegal");
+        Reject(()=>replay.Undo(2).Step(0,2,activate.Key),"illegal");
+        Reject(()=>Game.Load(Old(activate)),"illegal");
+        Reject(()=>Game.Load(Old(activate,decline with {Key="end:-1:-1:-1:0"})),"illegal");
+        Reject(()=>Game.Load(Old(activate with {Check=""},decline)),"diverged");
+        Reject(()=>Game.Load(Old(activate,decline with {Check=""})),"diverged");
+        Reject(()=>Game.Load(Old(activate,decline with {Seat=1})),"actor");
     }
 
     static void Auras(){

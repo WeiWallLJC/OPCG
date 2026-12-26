@@ -1,12 +1,13 @@
 namespace CardLab;
 internal sealed partial class Referee
 {
+    bool CanReplaceDamage(int seat)=>s.Sides[seat].Board.Any(u=>ActiveText(u)?.TrashInsteadOfDamage==true);
     // Replacement precedes the zero-Life loss and applies to an entire damage
     // event. Re-entering Damage() after a Trigger must not repeat this choice.
     void BeginDamage(Piece? attacker=null)
     {
         int seat=s.DamagedSeat;
-        if(s.Sides[seat].Board.Any(u=>ActiveText(u)?.TrashInsteadOfDamage==true)){
+        if(CanReplaceDamage(seat)){
             s.DamageAttacker=attacker?.Uid??-1;
             s.Actor=seat;s.Phase="effect";return;
         }
@@ -14,7 +15,7 @@ internal sealed partial class Referee
     }
     void ReceiveDamage(Piece? attacker)
     {
-        if(s.Sides[s.DamagedSeat].Life.Count==0){Win(1-s.DamagedSeat,"damage");return;}
+        if(AcceptedDamageResult() is {} result){Win(result.Winner,result.Reason);return;}
         Damage(attacker);
     }
     void OfferDamageReplacement(List<Choice> moves){

@@ -9,6 +9,18 @@ internal sealed partial class Referee
         Mine.Units().Where(u=>(ins.SourceOnly!=true || u.Uid==q.Uid) &&
             already?.Contains(u.Uid)!=true && OnBoard(u,s.Actor,ins.Where));
 
+    // Also used to describe possible follow-ups before the initiating move.
+    // A paid play may carry a one-shot discount which does not apply here.
+    bool HandDeployment(Card card,Instruction ins)
+    {
+        if(card.Kind==CardKind.Stage ? ins.Op!=Operation.DeployPermanent :
+            card.Kind!=CardKind.Character || PlayRestricted(Mine,card,true))return false;
+        int cost=HandCost(card,s.Actor,false);
+        return (ins.MaxCostByOwnDon!=true || cost<=Mine.Total) &&
+            (ins.MaxCostByEnemyDon!=true || card.Cost<=s.Sides[1-s.Actor].Total) &&
+            Effects.Matches(card,null,ins.Where,card.Power,fieldCost:cost);
+    }
+
     // Costs and private choices are not pre-expanded into the action which
     // started the effect. They use the current hand and the remaining DON.
     bool OfferSpecial(List<Choice> moves,Pending q,int index,Instruction ins)
@@ -254,17 +266,15 @@ internal sealed partial class Referee
         case Operation.Deploy:case Operation.DeployPermanent:
             if(index==0 && q.Ability.DonCost==0 && q.Ability.Plan!.Once==true)Add("decline","本次不发动，保留本回合次数");
             if(ins.RevealedOnly!=true)Add("deploy","不登场");
-            foreach(int h in Matching()){
+            for(int h=0;h<p.Hand.Count;h++){
+                if(!HandDeployment(pool[p.Hand[h]],ins))continue;
                 if(ins.RevealedOnly==true && s.Flow?.Chosen?.Contains(h)!=true)continue;
-                if(ins.MaxCostByOwnDon==true && HandCost(pool[p.Hand[h]],s.Actor,false)>p.Total)continue;
                 if(ins.DifferentColor==true && pool[s.Flow!.ReturnedId!].Colors.Intersect(pool[p.Hand[h]].Colors).Any())continue;
-                if(ins.MaxCostByEnemyDon==true && pool[p.Hand[h]].Cost>s.Sides[1-s.Actor].Total)continue;
                 if(ins.DistinctNames==true && s.Flow?.PlayedIds?.Any(id=>pool[id].SameName(pool[p.Hand[h]]))==true)continue;
                 if(ins.MaxTotalCost is int total && (s.Flow?.PlayedIds?.Sum(id=>HandCost(pool[id],s.Actor,false))??0)+HandCost(pool[p.Hand[h]],s.Actor,false)>total)continue;
                 if(ins.Op==Operation.DeployPermanent && pool[p.Hand[h]].Kind==CardKind.Stage){
                     Add("deploy","从手牌登场舞台 "+p.Hand[h],hand:h);continue;
                 }
-                if(PlayRestricted(p,pool[p.Hand[h]],true) || pool[p.Hand[h]].Kind!=CardKind.Character)continue;
                 if(p.Board.Count<5)Add("deploy","从手牌登场 "+p.Hand[h],hand:h);
                 else foreach(var unit in p.Board)Add("deploy","从手牌登场 "+p.Hand[h]+" 替换 "+Name(unit.Uid),h,unit.Uid);
             }

@@ -45,6 +45,8 @@ internal static class FirstPurpleTests
             var pick=game.Actions.SingleOrDefault(a=>a.Kind=="deckTake" && a.Amount>0);
             if(pick==null)continue;
             var before=game.Export();
+            var sampled=SampledForkTests.Sample(game,48);
+            sampled.Step(0,game.Revision,pick.Key).Audit();
             string Probe()=>JsonSerializer.Serialize(game.Estimate(0,game.Revision,48,32,true,keys:[pick.Key]),Wire.Json);
             Check(Probe()==Probe() && Wire.Digest(before)==Wire.Digest(game.Export()),"rollout isolation in whole deck search");
             Do(pick);

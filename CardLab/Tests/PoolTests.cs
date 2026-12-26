@@ -11,6 +11,7 @@ internal static class PoolTests
     // are not part of a training set or an estimate of deck performance.
     public static void Run(int rounds=2)
     {
+        DrillScoreTests.Run();
         var lib=CardLibrary.Current.Value;
         // Do not allow an unregistered card to silently disappear from training.
         var expected=File.ReadLines(Program.Table).Select(line=>line.Split('\t',2)[0])
@@ -49,6 +50,7 @@ internal static class PoolTests
                 try{
                     while(game.Status.Actor>=0){
                         game.Audit();
+                        SampledForkTests.Sample(game,game.Revision);
                         var moves=game.Actions;
                         var selected=moves[rng.Next(moves.Count)];
                         int[]? paid=null;

@@ -84,12 +84,14 @@ public static class LocalCatalog
             rows.GroupBy(Group).ToDictionary(g => g.Key, g => g.Select(x => x.Id).Order(StringComparer.Ordinal).Take(3).ToArray()));
     }
 
-    public static Deck ReadDeck(string path,int expected=50)
+    public static Deck ReadDeck(string path,int expected=50)=>ParseDeck(File.ReadLines(path),expected);
+
+    internal static Deck ParseDeck(IEnumerable<string> lines,int expected=50)
     {
         string? leader = null;
         var main = new List<string>(50);
         int n = 0;
-        foreach (var raw in File.ReadLines(path))
+        foreach (var raw in lines)
         {
             ++n;
             var line = raw.Trim();

@@ -79,6 +79,7 @@ internal static class FifthSeriesTests
             game=Step(game,play);game=Step(game,game.Actions.Single(a=>a.Kind=="effect"));
             var top=game.Observe(0).GetProperty("me").GetProperty("search");
             if(top[0].GetString()==top[1].GetString())continue;
+            SampledForkTests.Sample(game,81);
             Game Branch(int slot){
                 var g=Step(game,game.Actions.Single(a=>a.Kind=="search" && a.Amount==slot));
                 g=Step(g,g.Actions.Single(a=>a.Kind=="orderTop" && a.Targets is [1,2]));
@@ -90,6 +91,8 @@ internal static class FifthSeriesTests
                 Check(Wire.Digest(a.Journal(audience))==Wire.Digest(b.Journal(audience)),"private search leaked to "+audience);
             string Estimate(Game g)=>Wire.Digest(g.Estimate(1,g.Revision,81,3,true,keys:[g.Actions.Single(m=>m.Kind=="end").Key]));
             Check(Estimate(a)==Estimate(b),"sampling depends on opponent private selection");
+            Check(Wire.Digest(SampledForkTests.Sample(a,81).Observe(0))==
+                Wire.Digest(SampledForkTests.Sample(b,81).Observe(0)),"real search choice exposed in sampled fork");
             Check(Wire.Digest(a.Observe(0))==Wire.Digest(Game.Load(a.Export()).Observe(0)),"replay preserves private order");
             return;
         }

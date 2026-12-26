@@ -66,14 +66,6 @@ internal static class DuelCatalog
         new("OP16-045","Crocodile"),new("OP16-048","Buggy"),new("OP16-050","Miss Olive"),
         new("OP16-054","Mr.1(Daz.Bonez)"),new("OP16-056","Mr.3(Galdino)"),new("OP16-058","The Prisoners Are Rioting!!")
     ];
-    public static Setup Original(string tsvPath,bool reverse)=>Pair(tsvPath,reverse?"shanks":"ace",reverse?"ace":"shanks");
-    internal static Setup Pair(string tsvPath,string first,string second)
-    {
-        var directory=Path.Combine(Path.GetDirectoryName(tsvPath)!,"decks");
-        var left=LocalCatalog.ReadDeck(Path.Combine(directory,first+".deck"));
-        var right=LocalCatalog.ReadDeck(Path.Combine(directory,second+".deck"));
-        return LocalCatalog.Build(tsvPath,left,right,Reviewed(tsvPath));
-    }
     internal static Card[] Reviewed(string tsvPath)
     {
         var manifest=Red.Concat(Green).Concat(OriginalOnly).ToDictionary(p=>p.Id);

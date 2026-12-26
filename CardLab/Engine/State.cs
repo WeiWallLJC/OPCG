@@ -76,6 +76,15 @@ internal sealed class Piece(int uid,string id,int born)
 }
 internal sealed class Side
 {
+    // Derived from the submitted list, never from a shuffled or partially drawn pile.
+    // Share the immutable counts across steps without changing replay hashes.
+    [JsonIgnore] internal IReadOnlyDictionary<string,int>? StartingDeck {get;set;}
+    internal static IReadOnlyDictionary<string,int> MainDeckCounts(Deck deck)
+    {
+        var counts=new SortedDictionary<string,int>(StringComparer.Ordinal);
+        foreach(var id in deck.Cards)counts[id]=counts.GetValueOrDefault(id)+1;
+        return new System.Collections.ObjectModel.ReadOnlyDictionary<string,int>(counts);
+    }
     public List<string> Draw {get;set;}=[];
     public List<string> Hand {get;set;}=[];
     public List<string> Life {get;set;}=[];
@@ -130,8 +139,31 @@ internal sealed class Side
     public int Total => Active+Rested+Leader.Attached+Board.Sum(u=>u.Attached);
     public IEnumerable<Piece> Units()=>Board.Prepend(Leader);
     public IEnumerable<Piece> Field()=>Stage==null?Units():Units().Append(Stage);
+    // One-step rule queries only need zone sizes outside of the acting hand.
+    // This copy cannot be used for play: it has neither hidden identities nor
+    // a DON deck. Projecting a public cost never chooses a particular DON.
+    internal Side ForRules(bool actor)
+    {
+        static Piece FieldCopy(Piece u){
+            var copy=u.Copy();copy.Pool=null;copy.Attached=u.Attached;
+            return copy;
+        }
+        var p=(Side)MemberwiseClone();
+        p.StartingDeck=null;
+        p.Draw=new(new string[Draw.Count]);p.Life=new(new string[Life.Count]);
+        p.Hand=actor?[..Hand]:new(new string[Hand.Count]);
+        p.ShownHand=null;p.PrivatelySeen=null;p.KnownToRival=null;p.KnownToSelf=null;
+        p.KnownTop=p.KnownBottom=0;
+        p.Don=null;p.Active=Active;p.Rested=Rested;
+        if(actor){
+            p.Trash=[..Trash];p.Leader=FieldCopy(Leader);
+            p.Stage=Stage==null?null:FieldCopy(Stage);
+            p.Board=Board.ConvertAll(FieldCopy);
+        }
+        return p;
+    }
     public Side Copy(){
-        var p=new Side{Draw=[..Draw],Hand=[..Hand],Life=[..Life],Trash=[..Trash],
+        var p=new Side{StartingDeck=StartingDeck,Draw=[..Draw],Hand=[..Hand],Life=[..Life],Trash=[..Trash],
             Board=Board.ConvertAll(u=>u.Copy()),Leader=Leader.Copy(),Stage=Stage?.Copy(),Active=Active,Rested=Rested};
         p.RestAtMain=RestAtMain;
         p.KnownBottom=KnownBottom;p.ShownHand=ShownHand?.ToList();p.HandDeployLocked=HandDeployLocked;p.NoOwnLifeToHand=NoOwnLifeToHand;p.CharacterReadyDonLocked=CharacterReadyDonLocked;p.BlockPlayFromCost=BlockPlayFromCost;p.PaidPlayLocked=PaidPlayLocked;p.DeckOutPending=DeckOutPending;p.HighestEvent=HighestEvent;p.LeaderTargetLocked=LeaderTargetLocked;p.BlockersLocked=BlockersLocked;p.FaceUp=FaceUp?.ToArray();p.KnownLife=KnownLife?.ToArray();

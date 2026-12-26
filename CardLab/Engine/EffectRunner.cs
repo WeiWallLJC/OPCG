@@ -90,7 +90,17 @@ internal sealed partial class Referee
             }
             Mode(1,plan.Steps);Mode(2,alternate);return;
         }
-        if(ins.OnlyOnEntry==true && FindSource(pending)?.Born!=s.Turn ||
+        if(Unmet(pending,index)){
+            moves.Add(new($"unmet:{pending.Uid}:{index}","unmet",pending.Id+" · 未满足条件",pending.Uid));return;
+        }
+        if(OfferSpecial(moves,pending,index,ins))return;
+        OfferCommon(moves,pending,index,ins,plan);
+    }
+    bool Unmet(Pending pending,int index)
+    {
+        var plan=pending.Ability.Plan!;
+        var ins=plan.Steps[index];
+        return ins.OnlyOnEntry==true && FindSource(pending)?.Born!=s.Turn ||
 
             Mine.Life.Count+s.Sides[1-s.Actor].Life.Count<ins.MinCombinedLife ||
             ins.AttackerMatches!=null && (s.Fight==null || !OnBoard(Unit(s.Fight.From),s.Owner,ins.AttackerMatches)) ||
@@ -130,10 +140,10 @@ internal sealed partial class Referee
             ins.LeaderMatches!=null && !OnBoard(Mine.Leader,s.Actor,ins.LeaderMatches) ||
             index==0 && (Mine.Life.Count>plan.MaxLife || plan.AnyFaceUp==true && Mine.FaceUp?.Length is not >0) ||
             ins.RequireBothNames!=null && !ins.RequireBothNames.All(name=>Mine.Board.Any(u=>
-                pool[u.Id].Named(name) && (ins.BothBasePower==null || BasePower(u)==ins.BothBasePower)))){
-            moves.Add(new($"unmet:{pending.Uid}:{index}","unmet",pending.Id+" · 未满足条件",pending.Uid));return;
-        }
-        if(OfferSpecial(moves,pending,index,ins))return;
+                pool[u.Id].Named(name) && (ins.BothBasePower==null || BasePower(u)==ins.BothBasePower)));
+    }
+    void OfferCommon(List<Choice> moves,Pending pending,int index,Instruction ins,EffectPlan plan)
+    {
         string text=pending.Id+" · "+Effects.Describe(ins);
         void Add(string kind,string label,int count,int[]? ids=null,int cost=0)
         {
@@ -189,7 +199,7 @@ internal sealed partial class Referee
             if(Mine.CharacterReadyDonLocked && pool[pending.Id].Kind==CardKind.Character){
                 Add("select",pending.Id+" · 人物效果本回合不能重置咚",0);return;
             }
-            if(index==0 && pending.Ability.Plan.Once==true && pending.Ability.When!=Timing.FromHandPlayed)Add("decline","本次不发动，保留本回合次数",0);
+            if(index==0 && plan.Once==true && pending.Ability.When!=Timing.FromHandPlayed)Add("decline","本次不发动，保留本回合次数",0);
             for(int n=ins.Mandatory==true?Math.Min(Mine.Rested,ins.Count):0;n<=Math.Min(Mine.Rested,ins.Count);n++)
                 Add("select",$"{pending.Id} · 重置 {n} 咚",n);
             return;
@@ -200,7 +210,7 @@ internal sealed partial class Referee
         }
         int[] poolIds=(ins.Op is Operation.ChangeTarget or Operation.CombatPerCard && ins.Aim==Aim.Self ? Mine.Board.Where(u=>u.Uid==pending.Uid) : Eligible(pending.Owner,ins,pending.Id)).Where(u=>ins.NotSelf!=true||u.Uid!=pending.Uid).Select(x=>x.Uid).ToArray();
         if(ins.ExcludePrior==true)poolIds=poolIds.Where(uid=>uid!=s.Flow?.PreviousTarget).ToArray();
-        if(index==0 && pending.Ability.Plan.Once==true && pending.Ability.When is not (Timing.EnemyEntry or Timing.EnemyEvent or Timing.EnemyBlock or Timing.ReturnedDon or Timing.Attack))
+        if(index==0 && plan.Once==true && pending.Ability.When is not (Timing.EnemyEntry or Timing.EnemyEvent or Timing.EnemyBlock or Timing.ReturnedDon or Timing.Attack))
             Add("decline","本次不发动，保留本回合次数",0);
         // At most five characters and one leader. A+B and B+A are one move.
         int last=(1<<poolIds.Length)-1;

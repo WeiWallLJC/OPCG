@@ -75,6 +75,8 @@ internal static partial class EarlyRedGreenTests
         Check(owner!=null && !game.Observe(0).GetProperty("other").TryGetProperty("viewed",out _) &&
             !game.Observe(-1).GetProperty("other").TryGetProperty("viewed",out _),"Defender alone sees life before damage response");
         var before=Wire.Digest(game.Export());
+        Check(Enumerable.Range(0,8).Select(seed=>SampledForkTests.Sample(game,seed).Observe(1)
+            .GetProperty("me").GetProperty("viewed").GetString()).Distinct().Count()>1,"Fixed hidden damage card in search");
         game.Estimate(0,game.Revision,42,2,true);
         Check(before==Wire.Digest(game.Export()),"Sampling preserves live state");
         Step("effect");Check(game.Observe(1).GetProperty("me").GetProperty("viewed").GetString()==owner,"Life identity remains stable");

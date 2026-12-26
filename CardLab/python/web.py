@@ -17,7 +17,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from cardlab import ROOT, Client, EngineError, Json, ProtocolError
-from example import SAMPLES
+from deckstore import DeckStore
+from card_art import read_art
+from learner.opponent import Opponent, models
 
 
 MAX_BODY = 8 * 1024 * 1024
@@ -26,7 +28,7 @@ MARKER = b"__CARDLAB_TOKEN__"
 RELEASE = ROOT / "bin" / "Release" / "net8.0"
 RUNTIME = ROOT / ".runtime"
 INSTANCE = RUNTIME / "desktop.json"
-WEB_VERSION = 4  # Adds original deck presets. Leave existing v3 matches running.
+WEB_VERSION = 21  # Candidate selection requires a new table. Leave ongoing games intact.
 UI_PATH = ROOT / "ui" / "index.html"
 
 
@@ -96,28 +98,63 @@ class Table:
     def __init__(self, client: Client, *, root: Path = ROOT):
         self.client = client
         self.root = root.resolve()
+        self.decks = DeckStore(self.root)
         self.archive: Json = {}
         self.lock = threading.Lock()
         self.history: list[Json] = []
         self.live = False
         self.session_id = ""
         self.rng = random.Random()
+        self.opponent = None
+        self.planner = None
 
     def _player_view(self, view: Json) -> Json:
-        return {**view, "history": self.history.copy(), "sessionId": self.session_id, **self.archive}
+        return {**view, "opponent": self.opponent.model_id if self.opponent else "random",
+                **({"specialist": self.opponent.specialist} if self.opponent and self.opponent.specialist else {}),
+                "history": self.history.copy(), "sessionId": self.session_id,
+                "stepwise": True, **self.archive}
+
+    @staticmethod
+    def _default_decks(decks: list[Json]) -> list[str]:
+        choices = [d["id"] for preset in (True, False) for d in decks
+                   if d["preset"] == preset and d["valid"]]
+        if len(choices) == 1:
+            return [choices[0], choices[0]]
+        return choices[:2]
 
     def _start(self, data: Json) -> Json:
+        model_id = data.get("opponent", "random")
+        try:
+            opponent = None if model_id == "random" else Opponent(self.root, model_id)
+        except ValueError as exc:
+            raise EngineError("model", str(exc)) from exc
         options = {"seed": checked_int(data, "seed", 1, 2**31-1),
                    "first": checked_int(data, "first", 0, 1)}
-        if "setup" in data:
+        if "sample" in data:
+            raise EngineError("invalidRequest", "固定对阵已停用，请从卡组列表选择双方卡组。")
+        if "left" in data or "right" in data:
+            if "setup" in data:
+                raise EngineError("invalidRequest", "请选择一种对阵方式")
+            options["setup"] = self.decks.setup(self.client, data.get("left"), data.get("right"))
+        elif "setup" in data:
             if not isinstance(data["setup"], dict):
                 raise EngineError("invalidRequest", "setup 应是构筑对象")
             options["setup"] = data["setup"]
         else:
-            sample = data.get("sample", "demo")
-            if not isinstance(sample, str) or sample not in SAMPLES:
-                raise EngineError("invalidRequest", "未知示例牌组")
-            options["sample"] = sample
+            library = self.decks.call(self.client, {"op": "decks"})
+            defaults = self._default_decks(library["decks"])
+            if not defaults:
+                raise EngineError("deck", "暂无可对战的卡组，请先完成构筑。")
+            if opponent and opponent.specialist:
+                leader = opponent.specialist["leader"]
+                defaults[1] = next((d["id"] for d in library["decks"]
+                                    if d["valid"] and d["leader"] == leader), defaults[1])
+            options["setup"] = self.decks.setup(self.client, *defaults)
+        if opponent and opponent.specialist:
+            decks = options["setup"].get("decks")
+            if (not isinstance(decks, list) or len(decks) != 2 or not isinstance(decks[1], dict)
+                    or decks[1].get("leader") != opponent.specialist["leader"]):
+                raise EngineError("deck", f"「{opponent.specialist['title']}」只能搭配对应领袖的对手卡组。")
         try:
             if (isinstance(self.client, DesktopClient)
                     and (RELEASE / "CardLab.dll").stat().st_mtime_ns != self.client.version):
@@ -129,6 +166,7 @@ class Table:
                     candidate.close()
                     raise
                 old, self.client = self.client, candidate
+                self.decks = DeckStore(self.root)
                 old.close()
             else:
                 if self.live:
@@ -140,17 +178,21 @@ class Table:
                 self.client.new("live", **options)
         except OSError as err:
             raise EngineError("engineUpdate", "引擎正在更新，请稍后重新开局。") from err
-        except EngineError as err:
-            if err.code=="sample" and options.get("sample") in ("duel", "reverse"):
-                raise EngineError("engineUpdate", "当前运行版尚未包含这组研究构筑，待引擎更新后再开局。") from err
-            raise
+        self.opponent = opponent
+        self.planner = None
+        if opponent is not None:
+            from learner.foresight import Planner
+            import torch
+            torch.set_num_threads(1)
+            self.planner = Planner(self.client)
         self.live = True
         self.session_id = secrets.token_hex(16)
         self.archive = {}
         self.history = []
-        return self._advance()
+        return self._advance(single=data.get("single") is True)
 
-    def _advance(self) -> Json:
+    def _advance(self, *, single=False) -> Json:
+        """Append events exactly once per revision. Legacy callers still autoplay."""
         while True:
             view = self.client.observe("live", 0)
             self.history.extend(view["events"])
@@ -160,20 +202,39 @@ class Table:
                     self.archive = {"archive": path}
                 except (EngineError, ProtocolError, OSError, ValueError, TypeError, RecursionError):
                     self.archive = {"archiveError": "未能自动保存复盘，请在下一局开始前手动导出裁判档。"}
-            if view["actor"] in (-1, 0):
+            if single or view["actor"] in (-1, 0):
                 return self._player_view(view)
-            if view["actor"] != 1 or view["revision"] >= MAX_STEPS:
-                raise EngineError("incomplete", "对局超出决策上限，本局未计胜负")
-            opponent = self.client.observe("live", 1)
-            if not opponent["actions"]:
-                raise EngineError("incomplete", "没有可用操作，本局未计胜负")
-            move = self.rng.choice(opponent["actions"])
-            self.client.step("live", 1, opponent["revision"], move["key"],
-                             analysis={"policy": "uniform-random-v1", "sampleProbability": 1 / len(opponent["actions"])})
+            self._opponent_step(view)
+
+    def _opponent_step(self, view: Json) -> None:
+        if view["actor"] != 1 or view["revision"] >= MAX_STEPS:
+            raise EngineError("incomplete", "对局超出决策上限，本局未计胜负")
+        opponent = self.client.observe("live", 1)
+        if not opponent["actions"]:
+            raise EngineError("incomplete", "没有可用操作，本局未计胜负")
+        if self.opponent:
+            try:
+                choice, analysis = self.opponent.choose(opponent, planner=self.planner)
+            except ValueError as exc:
+                raise EngineError("model", str(exc)) from exc
+            self.client.step("live", 1, opponent["revision"], choice["key"],
+                             don_ids=choice.get("donIds"), analysis=analysis)
+            self.opponent.record(opponent)
+            return
+        move = self.rng.choice(opponent["actions"])
+        self.client.step("live", 1, opponent["revision"], move["key"],
+                         analysis={"policy": "uniform-random-v1", "sampleProbability": 1 / len(opponent["actions"])})
 
     def call(self, data: Json) -> Json:
         with self.lock:
             op = data.get("op")
+            if op in ("catalog", "decks", "checkDeck", "saveDeck", "deleteDeck"):
+                result = self.decks.call(self.client, data)
+                if op in ("catalog", "decks"):
+                    result = {**result, "models": models(self.root), "modelSelection": "argmax", "foresight": True,
+                              "candidateSelection": True,
+                              "defaultDecks": self._default_decks(result["decks"])}
+                return result
             if op == "start":
                 return self._start(data)
             if op == "import":
@@ -192,6 +253,17 @@ class Table:
                 raise EngineError("gameNotFound", "请先开局")
             if op == "view":
                 return self._player_view(self.client.observe("live", 0))
+            if op == "aiStep":
+                # Never accept a browser-specified opponent action or expose its POV.
+                if data.get("sessionId") != self.session_id:
+                    raise EngineError("staleSession", "其他标签页已开启新对局，请刷新页面")
+                view = self.client.observe("live", 0)
+                if checked_int(data, "revision", 0, MAX_STEPS-1) != view["revision"]:
+                    raise EngineError("staleRevision", "其他窗口已推进对局，请同步牌桌")
+                if view["actor"] != 1:
+                    raise EngineError("wrongActor", "现在没有轮到对手行动")
+                self._opponent_step(view)
+                return self._advance(single=True)
             if op == "step":
                 if data.get("sessionId", self.session_id) != self.session_id:
                     raise EngineError("staleSession", "其他标签页已开启新对局，请刷新页面")
@@ -203,11 +275,15 @@ class Table:
                 if "donIds" in data and (not isinstance(don_ids, list) or len(don_ids) > 10):
                     raise EngineError("invalidRequest", "请提交最多 10 张咚的编号列表")
                 try:
+                    if self.opponent:
+                        before = self.client.observe("live", 0)
                     self.client.step("live", 0, revision, key, don_ids=don_ids,
                                      analysis={"policy": "web-input-v1"})
+                    if self.opponent:
+                        self.opponent.record(before)
                 except ValueError as err:
                     raise EngineError("invalidRequest", "请选择编号为 1 到 20 的咚，不能重复选择") from err
-                return self._advance()
+                return self._advance(single=data.get("single") is True)
             if op == "journal":
                 audience = data.get("audience")
                 if audience not in ("public", "p0", "p1", "judge"):
@@ -249,9 +325,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, payload: bytes, mime: str, status: int) -> None:
         self.send_response(status)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
+        image = mime.startswith("image/")
+        self.send_header("Content-Type", mime if image else mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", "private, max-age=3600" if image else "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
@@ -259,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'none'; object-src 'none'; "
                          "base-uri 'none'; frame-ancestors 'none'; connect-src 'self'; "
                          "script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-                         "img-src data: blob:; font-src data:; form-action 'none'")
+                         "img-src 'self' data: blob:; font-src data:; form-action 'none'")
         self.end_headers()
         self.wfile.write(payload)
 
@@ -276,6 +353,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._error("forbidden", "来源不匹配", 403)
         if self.path == "/_cardlab":
             return self._json({"app": "CardLab", "instance": self.server.instance, "web": WEB_VERSION})
+        if self.path.startswith("/cards/"):
+            art = read_art(self.path)
+            if art:
+                return self._send(*art, 200)
         if self.path not in ("/", "/index.html"):
             return self._error("notFound", "路径不存在", 404)
         page = self.server.page

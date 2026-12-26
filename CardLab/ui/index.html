@@ -184,7 +184,8 @@ aside{display:grid;min-height:0;grid-template-rows:minmax(0,1.36fr) minmax(0,1fr
 .entry{font-size:13px;line-height:1.5;display:flex;align-items:baseline;gap:9px;padding:7px 0;color:#c5d3da;overflow-wrap:anywhere;border-bottom:1px solid #24333f}
 .entry:last-child{border-bottom:none;color:#f5fbfc}
 .entry b{color:var(--seat,var(--dim));font-size:11px;white-space:nowrap;min-width:26px;text-align:center}
-.entry .mono{color:#7291a3;font-size:11px}
+.entry .mono{color:#7291a3;font-size:11px;white-space:nowrap;flex:none}
+#events .entry.latest{background:#4ea99212;box-shadow:inset 2px 0 #55d0ac;padding-left:7px}
 #timeline{background:var(--panel);border:1px solid var(--line);padding:10px 12px;min-width:0;border-radius:13px}
 #timeline select,#timeline button,#jump{padding:6px 7px;font-size:12px}
 #timeline input[type=range]{padding:0;flex:1;min-width:30px;accent-color:var(--mint);cursor:pointer}
@@ -217,6 +218,34 @@ button.stat{padding-inline:5px;border:1px solid #7193a532}
 #timeline .between{flex-wrap:wrap}
 #timeline button{min-width:34px;min-height:32px}
 body.busy #choices,body.busy .tools,body.busy #mode{pointer-events:none;opacity:.55}
+#watchBar{flex:none;display:flex;align-items:center;gap:5px;padding:7px 10px;background:#0c2026;border-bottom:1px solid #254048}
+#watchBar button,#watchBar select{font-size:12px;padding:5px 7px;border-radius:6px}
+#watchState{font-size:12px;color:var(--mint);flex:1;white-space:nowrap}
+#watchBar.thinking #watchState:before{content:"";display:inline-block;vertical-align:middle;background:var(--mint);border-radius:100%;width:6px;height:6px;margin-right:6px;animation:thinkPulse .85s ease-in-out infinite alternate}
+@keyframes thinkPulse{to{opacity:.25}}
+#watchBar.paused #watchState{color:var(--gold)}
+#watchBar.paused #watchNext{color:var(--mint);border-color:#397764}
+.aiNote{font-size:13px;color:#d6e5eb;padding:9px 11px;border-radius:8px;background:#173139;border-left:3px solid #58bfa7;line-height:1.6;overflow-wrap:anywhere}
+.aiNote small{display:block;color:var(--mint);font-size:11px;margin-bottom:3px}
+.aiNote .playedFace{float:right;margin:0 0 6px 8px;width:clamp(54px,8vh,88px);border-radius:5px;overflow:hidden}
+.aiNote .playedFace img{width:100%;height:auto}
+.aiNote{display:flow-root;flex:none}
+.aiNote small:only-child{margin:0}
+.aiNote p+p{margin-top:4px}
+body.busy.aiStep #choices{pointer-events:auto;opacity:1}
+.flight,.aimLine{position:fixed;pointer-events:none;z-index:80}
+.quickActions{position:fixed;z-index:920;display:flex;gap:5px;align-items:center;padding:6px;border:1px solid #477d80;background:#0a1c27f7;border-radius:11px;box-shadow:0 5px 28px #0009;color:var(--mint)}
+.quickActions button{font-size:13px;padding:8px 11px}
+.quickActions span{padding-inline:5px}
+.card.canAct:not(.active){box-shadow:0 0 0 1.5px #60f4c4,0 2px 9px #45c69c46}
+.card.aimTarget,.card.dropReady,#bottomRow.dropReady{outline:solid 3px #ffd18d;outline-offset:2px;box-shadow:0 0 19px #f3ae5961;cursor:crosshair}
+#bottomRow.dropReady{outline-offset:-3px;border-radius:10px;background:#46b29520}
+body.aiming #boardPage{cursor:crosshair;user-select:none}
+body.aiming #zoomFace{display:none}
+.flight{object-fit:fill;border-radius:6px;box-shadow:0 6px 14px #00172080}
+.aimLine{height:4px;transform-origin:left center;background:linear-gradient(90deg,#fff0,var(--trail,#ff995b));filter:drop-shadow(0 2px 3px #030c15)}
+.aimLine:after{content:"";position:absolute;right:-6px;top:-6px;border-left:15px solid var(--trail,#ff995b);border-block:8px solid transparent}
+@media(prefers-reduced-motion:reduce){#watchBar.thinking #watchState:before{animation:none}}
 .slot{position:relative;min-width:0;display:flex;align-items:center;justify-content:center}
 .row .slot{width:17%;height:100%;max-height:200px;max-width:178px}
 .slot .card{padding:5px 4px}
@@ -276,17 +305,28 @@ button.stat{padding-inline:7px;border-color:#86adbd30}
 #topResources .spread{padding-block:4px}
 #topResources .bonus{font-size:8px}
 #topResources .serial{font-size:10px;padding:1px 2px}
-#topResources .cards{padding-block:5px 7px}
-#topResources .card{min-width:60px;aspect-ratio:1;padding:3px 4px}
+#topResources .cards{padding-block:7px 5px}
+#topResources .card{padding:3px 4px}
 #topResources .card .cost{font-size:10px;width:15px;height:15px}
 #topResources .card .tag{font-size:9px;padding:1px}
 #topResources .power{font-size:13px;line-height:1}
 #topResources .card-id{font-size:10px;line-height:1.05}
 #topResources .closed{border-radius:5px}
-.cards{display:flex;align-items:center;min-height:0;overflow:auto;flex:1;gap:clamp(4px,.5vw,9px);padding:10px 14px 11px}
+.cards{display:flex;align-items:center;min-height:0;overflow-x:auto;overflow-y:hidden;flex:1;container-type:size;isolation:isolate;padding:10px 14px 11px;--hand-gap:clamp(4px,.5vw,9px)}
+/* Maintain 5:7 at every count. Only the exposed strip shrinks; below 18px the rail scrolls. */
+.cards>:is(.card,.closed){--face:calc(100cqh * 5 / 7);width:var(--face);flex:none;min-width:0;max-width:none}
+.cards>:is(.card,.closed):not(:last-child){margin-right:var(--hand-gap)}
+.cards:not(.handWide)>:is(.card,.closed):not(:last-child){margin-right:min(var(--hand-gap),calc(max(18px,(100cqw - var(--face)) / var(--intervals,1)) - var(--face)))}
+/* Raise only the face. Keeping each button in place lets a pointer sweep across
+   every exposed edge, including cards underneath the raised artwork. */
+.handSurface{display:contents;pointer-events:none}
+.cards>.card:is(:hover,:focus-visible){isolation:auto;overflow:visible}
+.cards>.card:is(:hover,:focus-visible)>.handSurface{display:flex;flex-direction:column;justify-content:space-between;position:absolute;inset:-1px;z-index:3;isolation:isolate;overflow:hidden;padding:inherit;border-radius:inherit;background-color:#18353d;transform-origin:center bottom;transform:scale(1.05);box-shadow:0 0 0 2px var(--accent),0 3px 12px #000b}
+.hand .resourceTitle{padding-right:10px;gap:clamp(5px,.7vw,12px)}
+.handToggle{margin-left:auto;border-color:#395566;border-radius:5px;color:var(--accent);font-size:12px;padding:0 7px;line-height:16px;flex:none}
+.handToggle[aria-pressed=true]{color:var(--mint);border-color:#4f9987}
 .closed{flex:none;box-shadow:inset 0 0 0 2px #0c1f2a,inset 0 0 0 3px #4c6c7e85}
-.closed+.closed{margin-left:-13px}
-#cards .card{flex-shrink:1;min-width:68px;padding-inline:5px}
+#cards .card{padding-inline:5px}
 #cards .card .top{gap:1px}
 #cards .card .cost{width:18px;height:18px;font-size:12px}
 #cards .card .card-id{font-size:clamp(10px,.8vw,12px)}
@@ -324,13 +364,15 @@ main.review #bottomResources .donRack{--w:clamp(52px,7.7dvh,72px)}
  #journalHint{display:none}
  .lifeTotal span{display:none}
  .stat .word{display:none}
- .cards{padding-inline:10px;gap:4px}
+ .cards{padding-inline:10px;--hand-gap:4px}
  .resourceTitle{gap:8px}
  .stats{gap:6px}
  .side{padding-inline:14px}
  .identity{gap:5px}
  .donRack{padding-inline:11px 4px;gap:10px}
- #cards .card{min-width:65px}
+ .hand .resourceTitle{padding-inline:9px;gap:5px}
+ .hand .resourceTitle .knownBottom{padding-inline:4px}
+ .hand .resourceTitle .knownBottom svg{display:none}
  .spread .token:not(:last-child){min-width:22px}
 }
 @media(max-width:1100px){
@@ -344,6 +386,220 @@ main.review #bottomResources .donRack{--w:clamp(52px,7.7dvh,72px)}
  .identity .avatar{width:28px;height:28px}
  #timeline .between strong{display:none}
 }
+
+/* Match setup and deck-building workspace. */
+#newDialog,#workshop{--surface:#121f2a;--edge:#2a404f;--pad:clamp(12px,1.1vw,20px)}
+/* Visible cards only. Keep the text face until the local image decodes. */
+.tableImage{display:block;object-fit:contain;pointer-events:none}
+.card .tableImage,.donFace .tableImage,.stack .tableImage,.closed .tableImage,.lifecards .tableImage{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.card:not(.tapped),#topResources .card:not(.tapped),.closed{aspect-ratio:5/7}
+.card.tapped .tableImage{width:70.42%;height:142%;left:50%;top:50%;transform:translate(-50%,-50%) rotate(90deg)}
+.card.imaged .card-id,.card.imaged .emblem,.closed.imaged svg,.donFace.imaged .impact,.donFace.imaged .bonus,.donFace.imaged:before{display:none}
+.card.imaged .top,.card.imaged .bot{position:relative;z-index:1}
+.card.imaged .bot{margin: auto -5px -5px;min-width:0;padding:2px 5px;background:linear-gradient(transparent,#03131ef0 34%)}
+.card.imaged .top .mono,.card.imaged .top .tag{background:#071523dc;padding:2px 4px;border-radius:4px}
+.card.imaged .top .mono{visibility:hidden}
+.card.imaged .top .hot{background:#882d1eeb}
+.card.imaged .top .tag.good,.card.imaged .top .counter.adjusted{color:#062e2a;background:var(--mint)}
+.card.imaged .top .counter{color:#acffdd}
+.slot .card.imaged .bot{align-items:center;justify-content:space-between;flex-direction:row;flex-wrap:wrap}
+.card.imaged .power{font-size:clamp(14px,1.9dvh,20px);line-height:1.25}
+.card.imaged .top .cost:not(.adjusted){visibility:hidden}
+#topResources .card.imaged .top,#topResources .card.imaged .bot{display:none}
+.lifecards i,.closed{position:relative;overflow:hidden}
+.stack.imaged span,.stack.imaged b{position:relative;background:#071523cc;padding:2px 4px;border-radius:4px}
+.stack.imaged span{font-size:10px;white-space:nowrap;padding:1px 2px}
+.stat.imaged .tableImage{width:20px;height:27px;border-radius:3px}
+#topResources .stack.imaged span{display:none}
+#topResources .stack.imaged b{font-size:14px}
+#inspectBody .entry.withArt{display:flex;align-items:center;gap:12px}
+.withArt .tableImage{width:clamp(100px,10vw,170px);border-radius:5px}
+.action.peek .tableImage{flex:none;width:38px;border-radius:4px}
+#zoomFace{position:fixed;pointer-events:none;z-index:900;width:min(430px,34vw,51dvh);max-height:82dvh;object-fit:contain;border-radius:14px;box-shadow:0 10px 48px #000c;background:#07111c}
+.cardRef{cursor:zoom-in;text-decoration:underline dotted #87b4c688;text-underline-offset:3px}
+.cardRef:hover{color:var(--mint);text-decoration-color:currentColor}
+#toast .cardRef{pointer-events:auto}
+#newDialog{min-height:calc(100dvh - 56px);display:grid;align-items:center;padding-block:24px}
+#newDialog label{display:flex;flex-direction:column;gap:7px;font-size:13px;color:#bacbd4}
+#newDialog input,#newDialog select{font-size:14px;color:var(--ink);height:41px}
+.matchSetup{width:min(100%,1056px);margin:auto;padding:clamp(22px,2.6vw,40px);background:linear-gradient(155deg,#192d39bb,#0f1a26 75%);border:1px solid var(--edge);border-radius:20px;box-shadow:0 24px 50px #0002}
+.matchHeading{margin-bottom:24px}
+.matchHeading h1{font-size:24px;letter-spacing:.5px}
+.switch{display:inline-flex;align-items:stretch;padding:3px;background:#0b161f;border-radius:9px;border:1px solid var(--edge);white-space:nowrap}
+.switch button{background:transparent;border:0;color:var(--dim);font-size:13px;padding:7px 14px;border-radius:6px}
+.switch button[aria-pressed=true]{color:var(--mint);background:#1c3839;box-shadow:inset 0 0 0 1px #2b5151}
+#pairPanel{display:grid;grid-template-columns:minmax(0,1fr) 50px minmax(0,1fr);align-items:center}
+.setupSeat{background:var(--surface);border:1px solid #304756;border-radius:15px;padding:16px;min-width:0;align-self:stretch}
+.setupSeat h2{color:var(--seat);font-size:16px}
+.setupSeat select{width:100%;margin:7px 0 15px}
+.deckSource{display:inline-block;margin-top:6px;font-size:12px;color:var(--mint);text-underline-offset:3px}
+.deckSource:hover{color:var(--ink)}
+#swapDecks{padding:7px;justify-self:center;color:#b5c7d4;border-radius:50%}
+.setupLinks{grid-column:1/-1;padding-top:6px}
+.setupLinks button,.setupSeat button{padding:6px 8px;font-size:13px}
+.setupLinks button{color:var(--mint)}
+.matchFooter{display:flex;align-items:end;gap:16px;border-top:1px solid var(--edge);padding-top:19px;margin:16px 0 12px}
+.matchFooter input{width:152px}
+.matchFooter select{min-width:135px}
+.matchFooter label:first-child{flex:1 1 320px;min-width:250px;max-width:355px}
+.matchFooter #opponent{width:100%}
+.matchFooter #opponent option{color:var(--ink);background:#192933}
+.matchFooter button{height:41px}
+.matchFooter #startBtn{padding-inline:28px}
+.modelInfo{display:flex;align-items:center;gap:14px;padding:13px 16px;margin:14px 0 10px;background:#0d1a24;border:1px solid var(--edge);border-radius:11px}
+.modelInfo .flex{flex-wrap:wrap;gap:6px 10px;font-size:13px}
+#modelStatus{font-size:12px;font-weight:600;white-space:nowrap;padding:3px 8px;border-radius:5px;background:#213642;color:#bad5e7}
+.modelInfo[data-kind="verified"] #modelStatus{color:var(--mint);background:#193932}
+.modelInfo[data-kind="candidate"] #modelStatus{color:var(--gold);background:#3c3022}
+#modelStats:not(:empty){margin-top:6px;line-height:1.6;color:#adbfcb}
+#switchModel{flex:none;font-size:13px;color:var(--accent);background:#132d3b;border-color:#315367}
+#switchModel:hover{background:#204254}
+#replaceHint{color:var(--gold);margin-left:12px}
+.matchFooter label:nth-child(3){margin-right:auto}
+#setupWarning,#transferHint:not(:empty){padding:10px 12px;border:1px solid #6f4a36;background:#372b25;color:#ffd9af;font-size:13px;border-radius:8px}
+.heroPanel{display:flex;align-items:center;gap:16px;padding:20px;min-height:160px;isolation:isolate;position:relative;overflow:hidden;background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--tint,#2d5160) 35%,transparent),transparent 85%),linear-gradient(125deg,#10232f,#0d1822);border:1px solid color-mix(in srgb,var(--tint,#435566) 65%,#263b4b);border-radius:11px}
+.heroPanel:after{content:"";z-index:-1;position:absolute;right:-75px;top:-40px;width:225px;aspect-ratio:1;background:repeating-radial-gradient(circle,transparent 0 12px,#fff1 13px 14px);opacity:.48}
+.leadMark{width:100px;aspect-ratio:63/88;display:grid;place-items:center;flex:none;position:relative;background:linear-gradient(154deg,var(--tint) 0%,color-mix(in srgb,var(--tint) 32%,#0a1620) 45% 55%,var(--second));color:#fff;border:1px solid #fffb;border-radius:8px;box-shadow:inset 0 0 0 3px #111d24c0,0 7px 14px #0003}
+.heroPanel{padding:13px 16px}
+.heroPanel .leadMark,#leaderSlot .leadMark{padding:0;cursor:zoom-in}
+.artFrame{position:relative;overflow:hidden}
+.artFrame>.builderArt{opacity:0;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.artFrame.illustrated>.builderArt{opacity:1}
+.artFrame.illustrated>:not(.builderArt),.artFrame.illustrated:before{visibility:hidden}
+.leadMark.illustrated{background:#0b151e;border-color:#ffffff24}
+.leadMark.illustrated:hover{border-color:var(--mint)}
+.leadMark:before{content:"";position:absolute;inset:12%;background:repeating-conic-gradient(#fff2 0 2deg,transparent 3deg 14deg);border-radius:50%}
+.leadMark svg{width:39px;height:39px;stroke-width:1.4;filter:drop-shadow(0 2px 2px #0006)}
+.leadMark span{position:absolute;inset:auto auto 8px;font:600 12px Consolas,monospace;background:#0b141baa;border-radius:4px;padding:2px 4px}
+.heroPanel h3{font-size:18px;margin:5px 0;overflow-wrap:anywhere}
+.heroPanel p{font-size:13px;color:#c0d1dc}
+.heroPanel p+p{margin-top:5px}
+.heroPanel .invalid,.invalid{color:var(--gold)}
+.colorSpecs{display:inline-flex;align-items:center;gap:5px;font-size:12px}
+.colorSpecs i{border-radius:50%;width:10px;height:10px;border:1px solid #ffffff50;box-shadow:0 1px 3px #0001;flex:none}
+.colorSpecs span:not(:last-child){margin-right:4px}
+#workshop{height:calc(100dvh - 56px);min-height:630px;padding:12px 0;display:flex;gap:12px;flex-direction:column}
+#workshop button,#workshop select,#workshop input{font-size:13px}
+#workshop button{white-space:nowrap}
+#workshop select{padding:7px}
+.workshopBar h1{font-size:20px;margin-right:4px}
+#deckList{width:min(28vw,400px)}
+.workGrid{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,30%,440px);gap:var(--gap);min-height:0;flex:1}
+#workshop .block{background:var(--surface);border-color:var(--edge)}
+.libraryHead,.deckSummary,.deckFooter{padding:var(--pad);display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--edge)}
+.libraryHead{padding-bottom:8px}
+.libraryHead>div{flex-wrap:wrap;gap:8px}
+.findCard{background:#0b161f;border:1px solid var(--line);color:var(--dim);border-radius:8px;gap:6px;padding-left:10px}
+.findCard:focus-within{border-color:var(--mint)}
+.findCard>span{display:flex}
+.findCard input{flex:1;background:none;color:var(--ink);border:0;outline:none;padding:9px 6px}
+.findCard input:focus-visible{outline:none}
+.findCard input::placeholder{color:#92a6b2}
+#eligibleLabel{gap:6px;color:#c3d3db;font-size:13px;white-space:nowrap;cursor:pointer}
+#eligible{width:15px;height:15px;accent-color:var(--mint);margin:0}
+.filterRow select{flex:1;min-width:93px;max-width:155px}
+#kindFilter button{padding:7px clamp(9px,.9vw,16px)}
+.pages{gap:6px}
+.pages button{padding:4px 6px;background:transparent}
+.pages span{min-width:58px;text-align:center;font-size:12px;color:#c2d4dc}
+#tiles,#rosterCards{overflow:auto;min-height:0;flex:1;overscroll-behavior:contain;scrollbar-gutter:stable}
+#tiles{display:grid;gap:11px;grid-template-columns:repeat(auto-fill,minmax(min(189px,100%),1fr));grid-auto-rows:max-content;padding:var(--pad);padding-right:calc(var(--pad) - 4px);background:#0b151e;align-content:start}
+.browseTile{min-width:0;min-height:194px;display:flex;flex-direction:column;border:1px solid #334959;background:#14232e;border-radius:11px;overflow:hidden;position:relative}
+.deckLine:before{content:""}
+.browseTile:hover,.browseTile:focus-within{border-color:color-mix(in srgb,var(--tint) 60%,white)}
+.browseTile.owned{border-color:#407c73}
+#workshop .tileText{border:0;border-radius:0;background:linear-gradient(157deg,color-mix(in srgb,var(--tint) 22%,transparent),transparent 72%);flex:none;width:100%;min-width:0;aspect-ratio:63/88;cursor:zoom-in;padding:10px 12px 8px;text-align:left;display:flex;align-items:stretch;justify-content:start;flex-direction:column;gap:7px;font-weight:400}
+#workshop .tileText.illustrated{background:#08111a}
+#workshop .tileText:hover{background-color:#213846}
+#workshop .tileText:focus-visible{outline-offset:-3px}
+.tileText h3,.deckLine strong,.leaderSlotText strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:1.4}
+.tileText h3{font-size:14px}
+.tileText .mono,#cardDetailsBody .mono{font-size:12px;letter-spacing:.2px;color:#d1dfe9}
+.tileText .summary{font-size:12px;line-height:1.55;color:#b5c8d4;min-height:3.1em;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;overflow:hidden;overflow-wrap:anywhere}
+.tileText .facts{font:600 14px Consolas,"Microsoft YaHei",monospace}
+.tileText .facts .guard{color:#a4e7d3}
+.tileText .fee{color:white;display:inline-grid;place-items:center;font:700 14px Consolas,monospace;min-width:22px;height:22px;border:1px solid #94b2bdaa;border-radius:50%;background:#10202b}
+.tileText .flex{gap:6px}
+.tileText .colorSpecs i{width:11px;height:11px}
+.tileControls{display:flex;align-items:center;gap:6px;background:#0e1b25;padding:7px 11px;min-height:46px}
+#workshop .tileControls button,#cardDetailsBody .tileControls button{height:31px;padding:5px 10px}
+#tiles .tileControls{padding:5px 8px;min-height:41px}
+#tiles .tileControls .quantity{gap:4px}
+#tiles .tileControls .quantity button{padding:4px}
+#tiles .tileControls .quantity output{font-size:13px}
+#tiles .tileControls .muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tileControls button:first-child:last-child{width:100%;border-color:#315964;color:#b9f1ee}
+.tileControls .muted{margin-right:auto}
+.quantity{display:inline-flex;gap:6px;align-items:center}
+.quantity button{min-width:29px;padding:5px 7px;font-weight:600}
+.quantity .more{color:var(--mint);background:#1d403e;border-color:#33665e}
+.quantity output{min-width:21px;text-align:center;font:600 14px Consolas,monospace;color:#e8f5ed}
+.emptyPool{grid-column:1/-1;text-align:center;color:var(--dim);font-size:13px;padding:35px 15px;line-height:1.8}
+.emptyPool button{margin:12px auto;display:flex}
+.deckSummary{gap:9px;padding-bottom:6px}
+#deckName{background:#0b161f}
+#removeDeck:not(:disabled):hover{color:#ffada0;border-color:#72382e}
+#leaderSlot{display:flex;align-items:center;gap:9px;min-height:67px;padding:10px;border:1px solid #334e5b;border-radius:9px;background:linear-gradient(120deg,color-mix(in srgb,var(--tint,#395563) 22%,#152734),#12202b)}
+#leaderSlot button{padding:6px 8px;font-size:12px}
+#leaderSlot .leadMark{width:49px;border-radius:5px;box-shadow:inset 0 0 0 1.5px #111d24c0}
+#leaderSlot .leadMark svg{height:21px;width:21px}
+#leaderSlot .leadMark span{display:none}
+#leaderSlot .leaderSlotText{align-items:start;display:flex;flex-direction:column;gap:3px;text-align:left;padding:0}
+#leaderSlot .leaderSlotText strong{max-width:100%;font-size:14px;color:var(--ink)}
+#leaderSlot .mono{font-size:12px;color:#c4d6df}
+.summaryRow strong{font-size:15px}
+.meter{height:5px;border-radius:3px;background:#263b49;overflow:hidden}
+#deckMeter{background:var(--mint);height:100%}
+#deckHint{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#deckHint.good{color:var(--mint)}
+#deckHint.invalid{color:var(--gold)}
+#workshop #checkDeck,#workshop #clearMain{font-size:12px;color:var(--accent);padding:3px 4px}
+#rosterCards{padding:4px 7px 4px 12px;overflow-anchor:none}
+.deckLine{display:flex;gap:8px;align-items:center;border-radius:5px;border-bottom:1px solid #263743;position:relative;padding:3px 0}
+.deckLine:hover{background:#192e39}
+.deckLine:before{height:31px;width:4px;flex:none;border-radius:4px;background:linear-gradient(180deg,var(--tint) 42%,var(--second) 58%)}
+#workshop .deckLine .entryTitle{padding:1px;align-items:center;gap:0 8px;display:grid;grid-template-columns:32px minmax(0,1fr);text-align:left}
+.lineArt{grid-row:1/3;width:32px;aspect-ratio:63/88;border-radius:3px;background:#0b151e;display:grid;place-items:center}
+.deckLine .entryTitle strong{width:100%;color:var(--ink);font-size:13px}
+.deckLine .entryTitle .mono{font:11px Consolas,"Microsoft YaHei",monospace;color:var(--dim)}
+.deckLine.invalid .entryTitle strong,.deckLine.invalid .entryTitle .mono{color:var(--gold)}
+.deckLine .entryTitle .mono{max-width:100%;text-overflow:ellipsis;overflow:hidden}
+.deckLine .quantity button{height:27px;min-width:26px;padding:4px 6px}
+#workshop .deckLine .ghost{font-size:12px;padding:4px}
+.deckFooter{padding-top:7px;border-top:1px solid var(--edge);border-bottom:0;gap:7px}
+.deckFooter .flex{gap:7px}
+.deckFooter .flex button{padding-inline:8px}
+#saveState{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:73%}
+#deckText{background:#0b151f;padding:12px;color:var(--ink);width:100%;resize:vertical;min-height:100px;max-height:45dvh;border:1px solid var(--line);border-radius:8px;line-height:1.5}
+#transferDeck .primary{margin:0;width:auto}
+#cardDetails{width:min(500px,96vw);max-height:96dvh;padding:16px 20px}
+#cardDetails:has(.cardPreview){width:min(96vw,calc(410px + (96dvh - 90px) * .716))}
+#cardDetailsBody{margin-top:12px;display:flex;align-items:start;gap:22px}
+#cardDetailsBody .cardPreview{max-height:calc(96dvh - 90px);max-width:60%;aspect-ratio:63/88;object-fit:contain;display:block;flex:none}
+#cardDetailsBody .cardFacts{max-height:calc(96dvh - 90px);overflow:auto;overflow-wrap:anywhere}
+#cardDetailsBody .cardFacts h3{margin-top:12px}
+#cardDetailsBody h3{font-size:19px;overflow-wrap:anywhere}
+#cardDetailsBody .rulesText{font-size:14px;color:#e2eaf1;white-space:pre-line;line-height:1.8;overflow-wrap:anywhere}
+#cardDetailsBody .tileControls{border-radius:10px;padding:10px}
+#checkResultBody{max-height:62dvh;overflow:auto}
+#checkResultBody p{overflow-wrap:anywhere}
+.costCurve{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:5px;background:#0d1c26;border-radius:8px;padding:12px}
+.costCurve div{display:flex;align-items:center;flex-direction:column;justify-content:end;gap:5px;height:100px;font:13px Consolas,monospace}
+.costCurve i{border-radius:3px 3px 0 0;min-height:2px;width:75%;background:var(--mint)}
+.costCurve .empty i{background:var(--line)}
+body.busy #workshop,body.busy #newDialog{pointer-events:none;opacity:.75}
+@media(max-width:1220px){
+ #tiles{grid-template-columns:repeat(auto-fill,minmax(min(178px,100%),1fr));gap:9px}
+ .tileControls{padding-inline:8px}
+ .workshopBar .flex{gap:7px}
+ .workshopBar button{padding-inline:9px}
+ #workshop #kindFilter button{padding-inline:8px}
+}
+@media(max-height:745px){
+ #workshop{height:calc(100dvh - 50px);padding:8px 0;gap:8px}
+ #newDialog{min-height:calc(100dvh - 50px);padding-block:15px}
+ .deckSummary,.libraryHead,.deckFooter{gap:6px}
+}
 </style>
 </head>
 <body>
@@ -352,17 +608,17 @@ main.review #bottomResources .donRack{--w:clamp(52px,7.7dvh,72px)}
   <div class="flex">
    <div class="brand flex"><svg viewBox="0 0 30 32"><path d="M5 24 2 6l16-3 1 4M10 28 8 10l17-2 2 18-17 2Z M15 18l3-4 3 3-3 4Z"/></svg><span>Card<i>Lab</i></span></div>
    <span class="divider"></span>
-   <nav id="mode" aria-label="模式"><button id="liveBtn" class="active">对战</button><button id="reviewBtn">复盘</button></nav>
+   <nav id="mode" aria-label="模式"><button id="liveBtn" class="active">对战</button><button id="deckBtn" data-icon="deck">卡组构筑</button><button id="reviewBtn">复盘</button></nav>
   </div>
   <div class="tools">
    <span id="connection"><span class="dot"></span> 本地引擎</span>
-   <button id="importBtn" title="导入复盘" aria-label="导入复盘" data-icon="upload"><span class="caption">导入</span></button>
-   <button id="exportBtn" title="导出日志" aria-label="导出日志" data-icon="download"><span class="caption">导出</span></button>
+   <button id="importBtn" title="导入复盘" aria-label="导入复盘" data-icon="upload"><span class="caption">导入复盘</span></button>
+   <button id="exportBtn" title="导出日志" aria-label="导出日志" data-icon="download" disabled><span class="caption">导出日志</span></button>
    <button id="newBtn" class="primary" data-icon="plus">新对局</button>
   </div>
  </div>
 </header>
-<main class="frame">
+<main class="frame" id="boardPage">
  <section class="play" aria-label="牌桌">
   <div id="timeline" hidden>
     <div class="between">
@@ -389,6 +645,14 @@ main.review #bottomResources .donRack{--w:clamp(52px,7.7dvh,72px)}
  </section>
  <aside>
   <section class="block" id="actionPanel">
+   <div id="watchBar" hidden>
+    <span id="watchState" role="status">对手操作</span>
+    <select id="watchSpeed" aria-label="对手操作速度" title="每一步的停留时间">
+     <option value="2250">慢速</option><option value="1200" selected>标准</option><option value="480">快速</option>
+    </select>
+    <button id="watchPause" title="暂停或继续对手的操作">暂停</button>
+    <button id="watchNext" title="停在下一步，右方向键也可单步">单步</button>
+   </div>
    <div class="between cap"><h3 class="flex" data-icon="move" id="actionsTitle">可用操作</h3><span id="count"></span></div>
    <div id="donTools" class="flex" hidden></div>
    <div id="detail"></div>
@@ -400,37 +664,124 @@ main.review #bottomResources .donRack{--w:clamp(52px,7.7dvh,72px)}
   </section>
  </aside>
 </main>
-<dialog id="newDialog">
- <div class="between"><h2>新对局</h2><button class="ghost close" aria-label="关闭" data-icon="close"></button></div>
- <p>你操作 1 号位。2 号位是随机测试对手，会从合法操作中等概率选择，尚未训练。</p>
- <label>对战卡组（左侧由你操作）<select id="sample">
-   <option value="demo">基础机制练习</option>
-   <option value="blue">蓝色研究卡组</option>
-   <option value="duel">艾斯 vs 香克斯 · 研究构筑</option>
-   <option value="reverse">香克斯 vs 艾斯 · 研究构筑</option>
-   <option value="ace">艾斯 vs 香克斯 · 原构筑</option>
-   <option value="shanks">香克斯 vs 艾斯 · 原构筑</option>
-   <option value="newgate">白胡子 vs 香克斯 · 原构筑</option>
-   <option value="baji">巴基 vs 艾斯 · 原构筑</option>
-   <option value="mihawk">鹰眼 vs 路飞 · 原构筑</option>
-   <option value="yamato">大和 vs 香克斯 · 原构筑</option>
-   <option value="rbace">红蓝艾斯 vs 香克斯 · 原构筑</option>
-   <option value="sabo">萨波 vs 香克斯 · 测试补 2 张 OP04-016</option>
-   <option value="st01">ST01 路飞 vs ST02 基德</option>
-   <option value="st02">ST02 基德 vs ST01 路飞</option>
-   <option value="st03">ST03 克洛克达尔 vs ST04 凯多</option>
-   <option value="st04">ST04 凯多 vs ST03 克洛克达尔</option>
-   <option value="st05">ST05 香克斯 vs ST02 基德</option>
-   <option value="st06">ST06 萨卡斯基 vs ST07 大妈</option>
-   <option value="st07">ST07 大妈 vs ST06 萨卡斯基</option>
-   <option value="st08">ST08 路飞 vs ST09 大和</option>
-   <option value="st09">ST09 大和 vs ST08 路飞</option>
-   <option value="luffy">路飞 vs 鹰眼 · 原构筑</option>
- </select></label>
- <label>先后手<select id="first"><option value="0">我先手</option><option value="1">我后手</option></select></label>
- <label>洗牌种子<div class="flex"><input type="number" min="1" max="2147483647" step="1" id="seed" value="1" required><button id="shuffle" aria-label="随机洗牌种子" title="随机种子" data-icon="shuffle"></button></div></label>
- <p>相同种子可复现发牌，对手行动另行采样。开局将替换当前牌桌，重要记录请提前导出。</p>
- <button id="startBtn" class="primary">开始对战</button>
+<section id="newDialog" class="frame" hidden aria-label="新对局">
+ <div class="matchSetup">
+  <div class="between matchHeading">
+   <h1>选择对战卡组</h1>
+   <button class="ghost" id="reloadDecks">刷新卡组和对手</button>
+  </div>
+  <div id="pairPanel">
+   <section class="setupSeat p0">
+    <div class="between"><h2 class="flex" data-icon="person">我的卡组</h2><button id="editLeft" class="ghost" data-icon="deck">编辑构筑</button></div>
+    <select id="leftDeck" aria-label="我的卡组"><option value="">正在载入卡组…</option></select>
+    <div id="leftHero" class="heroPanel"></div>
+   </section>
+   <button id="swapDecks" title="交换双方卡组" aria-label="交换双方卡组" data-icon="swap"></button>
+   <section class="setupSeat p1">
+    <div class="between"><h2 class="flex" data-icon="bot">对手卡组</h2><button id="editRight" class="ghost" data-icon="deck">编辑构筑</button></div>
+    <select id="rightDeck" aria-label="对手的卡组"><option value="">正在载入卡组…</option></select>
+    <div id="rightHero" class="heroPanel"></div>
+   </section>
+   <div class="between setupLinks"><button class="ghost" id="buildNew" data-icon="plus">新建卡组</button><span id="deckCount" class="muted"></span></div>
+  </div>
+  <div id="setupWarning" role="alert" hidden></div>
+  <div class="matchFooter">
+   <label>对手模型<select id="opponent" aria-describedby="opponentHint modelStats"><option value="random">随机出牌</option></select></label>
+   <label>先后手<select id="first"><option value="0">我先手</option><option value="1">我后手</option></select></label>
+   <label>洗牌种子<div class="flex"><input type="number" min="1" max="2147483647" step="1" id="seed" value="1" required><button id="shuffle" aria-label="随机洗牌种子" title="随机种子" data-icon="shuffle"></button></div></label>
+   <button id="resumeBtn" class="ghost" hidden>返回牌桌</button>
+   <button id="startBtn" class="primary" data-icon="attack" disabled>开始对战</button>
+  </div>
+  <div class="modelInfo" id="modelInfo">
+   <div class="grow" aria-live="polite" aria-atomic="true">
+    <div class="flex"><span id="modelStatus">随机</span><span id="opponentHint">对手从合法操作中随机选择。</span></div>
+    <p id="modelStats" class="muted"></p>
+   </div>
+   <button id="switchModel" type="button" hidden></button>
+  </div>
+  <p class="muted">使用相同的卡组、先后手和洗牌种子，可复现发牌。<span id="replaceHint" hidden>开局将替换当前牌桌，请先导出需要保留的记录。</span></p>
+ </div>
+</section>
+
+<section id="workshop" class="frame" hidden aria-label="卡组构筑">
+ <div class="between workshopBar">
+  <div class="flex grow">
+   <h1>卡组构筑</h1>
+   <select id="deckList" aria-label="选择热门卡组或我的卡组"></select>
+   <button id="blankDeck" data-icon="plus">新建</button>
+   <button id="importDeck" data-icon="upload">导入卡组</button>
+   <button id="exportDeck" data-icon="download">导出卡组</button>
+  </div>
+  <button id="returnMatch" class="ghost" data-icon="back">返回对战</button>
+ </div>
+ <div class="workGrid">
+  <section class="block" id="library" aria-label="可用卡池">
+   <div class="libraryHead">
+    <div class="flex">
+     <label class="findCard flex grow"><span data-icon="search"></span><input type="search" id="findCard" aria-label="搜索卡牌" placeholder="卡名、卡号、特征或效果" autocomplete="off"></label>
+     <select id="sortCards" aria-label="排序方式"><option value="cost">费用从低到高</option><option value="id">按卡号</option><option value="power">力量从高到低</option><option value="counter">反击值从高到低</option></select>
+     <button class="ghost" id="clearFilters">重置筛选</button>
+    </div>
+    <div class="flex filterRow">
+     <div class="switch" id="kindFilter" aria-label="卡牌种类">
+      <button data-kind="leader">领袖</button><button data-kind="main">主牌</button><button data-kind="character">人物</button><button data-kind="event">事件</button><button data-kind="stage">舞台</button>
+     </div>
+     <select id="colorFilter" aria-label="颜色"><option value="">全部颜色</option></select>
+     <select id="costFilter" aria-label="费用"><option value="">全部费用</option></select>
+     <label class="flex" id="eligibleLabel"><input type="checkbox" id="eligible" checked>符合领袖</label>
+    </div>
+    <div class="between"><span id="poolCount" class="muted" aria-live="polite"></span>
+     <div class="flex pages"><button id="pageBack" data-icon="prev" aria-label="上一页"></button><span id="pageNumber" class="mono"></span><button id="pageNext" data-icon="next" aria-label="下一页"></button></div>
+    </div>
+   </div>
+   <div id="tiles"></div>
+  </section>
+  <section class="block" id="roster" aria-label="当前卡组">
+   <div class="deckSummary">
+    <div class="flex">
+     <input class="grow" id="deckName" aria-label="卡组名称" placeholder="输入卡组名称" maxlength="48">
+     <button id="removeDeck" class="ghost" data-icon="trash" title="删除卡组" aria-label="删除卡组" disabled></button>
+    </div>
+    <div id="leaderSlot"></div>
+    <div class="between summaryRow"><strong id="deckSize"></strong><span class="muted" id="deckTypes"></span></div>
+    <div class="meter"><div id="deckMeter"></div></div>
+    <div class="between"><span id="deckHint" role="status"></span><button class="ghost" id="checkDeck">检查卡组</button></div>
+   </div>
+   <div id="rosterCards"></div>
+   <div class="deckFooter">
+    <div class="between"><span id="saveState" class="muted" aria-live="polite"></span><button id="clearMain" class="ghost">清空主牌</button></div>
+    <div class="flex">
+     <button id="saveDeck" class="grow">保存卡组</button>
+     <button id="copyDeck">另存为</button>
+     <button id="playDeck" class="primary grow" data-icon="attack">用于对战</button>
+    </div>
+   </div>
+  </section>
+ </div>
+</section>
+<dialog id="cardDetails">
+ <div class="between"><h2>卡牌详情</h2><button class="ghost close" aria-label="关闭" data-icon="close"></button></div>
+ <div id="cardDetailsBody"></div>
+</dialog>
+<dialog id="transferDeck">
+ <div class="between"><h2 id="transferTitle"></h2><button class="ghost close" aria-label="关闭" data-icon="close"></button></div>
+ <p>每行填写数量、x 和卡号，包含 1 张领袖。可使用 .deck 或 .txt 文件。</p>
+ <textarea id="deckText" aria-label="卡组列表文本" class="mono" rows="12" spellcheck="false" maxlength="65536" placeholder="1xST01-001&#10;4xST01-002"></textarea>
+ <p id="transferHint" role="alert"></p>
+ <div class="flex" id="importActions"><button id="readDeck" data-icon="upload">打开文件</button><button class="primary grow" id="parseDeck">导入为新卡组</button></div>
+ <div class="flex" id="exportActions"><button id="copyText">复制文本</button><button class="primary grow" id="downloadDeck" data-icon="download">下载 .deck 文件</button></div>
+ <input type="file" id="deckFile" hidden accept=".deck,.txt,text/plain">
+</dialog>
+<dialog id="checkResult">
+ <div class="between"><h2>检查卡组</h2><button class="ghost close" aria-label="关闭" data-icon="close"></button></div>
+ <div id="checkResultBody"></div>
+</dialog>
+<dialog id="copyDialog">
+ <div class="between"><h2>另存为新卡组</h2><button class="ghost close" aria-label="关闭" data-icon="close"></button></div>
+ <form id="copyForm">
+  <label>新卡组名称<input id="copyName" maxlength="48" required></label>
+  <button class="primary" type="submit">确认另存</button>
+ </form>
 </dialog>
 <dialog id="saveDialog">
  <div class="between"><h2>导出对局日志</h2><button class="ghost close" aria-label="关闭" data-icon="close"></button></div>
@@ -450,6 +801,8 @@ main.review #bottomResources .donRack{--w:clamp(52px,7.7dvh,72px)}
 const $=id=>document.getElementById(id);
 const token='__CARDLAB_TOKEN__';
 const svgParts={
+ swap:'M3 7h17l-4-4m5 14H4l4 4',
+ search:'M20 20l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
  plus:'M5 12h14M12 5v14',close:'M6 6l12 12M18 6 6 18',
  move:'M13 2 4 14h7l-1 8 10-13h-8Z', list:'M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5',
  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',upload:'M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5',
@@ -482,16 +835,58 @@ function icon(name,cl=''){
 }
 for(const b of document.querySelectorAll('[data-icon]'))b.prepend(icon(b.dataset.icon));
 for(const b of document.querySelectorAll('.close'))b.onclick=()=>b.closest('dialog').close();
-const make=(tag,cl='',text)=>{const n=document.createElement(tag);n.className=cl;if(text!=null)n.textContent=String(text);return n};
+// Only expand IDs that are already in this view's text. Never consult a
+// different player's hand, replay frame or private card list for a label.
+let publicCardIndex;
+const printedId=/(?<![A-Z])(?:(?:OP|EB|PRB|ST)\d{2}|P)-\d{3}(?!\d)/g;
+function printedName(id){
+ const name=publicCardIndex?.[id]?.name??current?.cards?.[id]?.name;
+ return typeof name==='string'&&name!==id?name:'';
+}
+function cardRef(id,includeName=true){
+ const ref=document.createElement('span'),name=printedName(id);
+ ref.textContent=id+(includeName&&name?' '+name:'');
+ if(name){
+   ref.className='cardRef';ref.dataset.previewId=id;
+   ref.setAttribute('aria-label',id+' '+name);
+ }
+ return ref;
+}
+function namedAlready(text,id,at,name){
+ const after=text.slice(at+id.length,at+id.length+name.length+16).replace(/^[\s·:：（(\[「【—-]+/,'');
+ const before=text.slice(Math.max(0,at-name.length-16),at).replace(/[\s·:：（(\[「【—-]+$/,'');
+ return after.startsWith(name)||before.endsWith(name);
+}
+function cardNames(value){
+ return String(value).replace(printedId,(id,at,text)=>{
+   const name=printedName(id);
+   return name&&!namedAlready(text,id,at,name)?id+' '+name:id;
+ });
+}
+function cardText(value){
+ const text=String(value),out=document.createDocumentFragment();
+ let from=0;
+ for(const {0:id,index:at} of text.matchAll(printedId)){
+   const name=printedName(id);
+   if(!name)continue;
+   if(at>from)out.append(text.slice(from,at));
+   out.append(cardRef(id,!namedAlready(text,id,at,name)));
+   from=at+id.length;
+ }
+ if(from<text.length)out.append(text.slice(from));
+ return out;
+}
+const displayText=text=>typeof text==='string'&&text.includes('-')?cardText(text):text;
+const make=(tag,cl='',text)=>{const n=document.createElement(tag);n.className=cl;if(text!=null)n.append(displayText(String(text)));return n};
 const span=(s,c)=>make('span',c,s);
-const div=(c,...children)=>{const n=make('div',c);n.append(...children);return n};
+const div=(c,...children)=>{const n=make('div',c);n.append(...children.map(displayText));return n};
 function btn(text,fn,cl='',image){
  const b=make('button',cl,text);b.onclick=fn;if(image)b.prepend(icon(image));return b;
 }
 const phases={mulligan:'调度起手',main:'主要阶段',attackCost:'支付攻击费用',block:'阻挡阶段',counter:'反击阶段',effect:'处理效果',search:'牌顶检索',bottom:'依次放底',trigger:'生命触发',finished:'对局结束'};
 const types={leader:'领袖',character:'人物',event:'事件',stage:'舞台'};
 const audiences={public:'公开视角',p0:'1 号位视角',p1:'2 号位视角',judge:'裁判全知视角'};
-const disclosure={public:'双方手牌与未公开信息均不可见，可分享。',p0:'含 1 号位手牌、合法选项与私有记录。',p1:'含 2 号位手牌、合法选项与私有记录。',judge:'敏感档案，含双方手牌、牌库和复算输入，仅供本机复盘。'};
+const disclosure={public:'双方手牌与未公开信息均不可见，可分享。',p0:'含 1 号位完整初始构筑、手牌、合法选项与私有记录。',p1:'含 2 号位完整初始构筑、手牌、合法选项与私有记录。',judge:'敏感档案，含双方手牌、牌库和复算输入，仅供本机复盘。'};
 const actionIcons={keep:'check',mulligan:'shuffle',play:'hand',replace:'shuffle',attach:'plus',attack:'attack',end:'end',block:'shield',pass:'next',counter:'shield',counterEvent:'shield',resolve:'check',trigger:'star',take:'hand',activate:'move',effect:'move',skip:'next',pay:'hand',select:'target',
  search:'hand',bottom:'deck',discard:'trash',reveal:'hand',restCost:'move',decline:'next',protect:'shield',attachRested:'plus',stageKO:'trash'};
 const art={SCOUT:'north',RANGER:'target',SAILOR:'waves',VANGUARD:'attack',SENTRY:'shield',FALCON:'wing',TWIN:'attack',ECLIPSE:'moon',GUIDE:'flag',BEACON:'star',FORT:'shield',COVER:'moon',RALLY:'move'};
@@ -500,11 +895,11 @@ let live=null,book=null,imported=false,current=null,step=0,eye='p0',busy=false,s
 const pickedDon=new Set();
 const donZones={deck:'咚卡组',active:'可用',rested:'横置',attached:'附着'};
 const donDestinations={active:'重置',rested:'支付',attached:'附着',deck:'放回咚卡组'};
-const zoneLabel=zone=>zone==='field'?'场上':donZones[zone];
+const zoneLabel=zone=>zone==='field'?'场上':zone==='cost'?'费用区':donZones[zone];
 const choosesEnemyDon=a=>a.kind==='giveRivalDon'||a.kind==='freezeDon'||a.kind==='restDon'&&a.amount>0;
 const donNumbers=ids=>ids.map(n=>'#'+n).join('、');
 function msg(text,warn=false){
- clearTimeout(toastId);$('toast').textContent=text;$('toast').className=warn?'warn':'';$('toast').hidden=false;
+ clearTimeout(toastId);$('toast').replaceChildren(cardText(text));$('toast').className=warn?'warn':'';$('toast').hidden=false;
  toastId=setTimeout(()=>$('toast').hidden=true,warn?6200:3400);
 }
 function net(ok){
@@ -526,28 +921,212 @@ async function run(fn){
  try{await fn()}catch(e){
   msg(e.message||'操作失败，请检查复盘文件。',true);
   if(!current)$('status').textContent='等待开局，请点击「新对局」重试。';
- }finally{busy=false;document.body.classList.remove('busy')}
+ }finally{busy=false;document.body.classList.remove('busy');scheduleAI()}
+}
+// One request commits one decision. No opponent action keys or private
+// observations are sent to the page, including during hidden effect choices.
+let aiTimer=0,paused=false,thinking=false;
+const watching=()=>!book&&live?.actor===1&&live.stepwise&&!$('boardPage').hidden;
+const pace=()=>Number($('watchSpeed').value)||1200;
+function watchStatus(){
+ const pending=watching();
+ $('watchBar').hidden=!!book||!live||live.actor===-1;
+ const legacy=live&&!live.stepwise;
+ for(const id of ['watchPause','watchNext','watchSpeed'])$(id).hidden=!!legacy;
+ if(legacy){
+   $('watchState').textContent='旧牌桌 · 重新从主入口打开以启用逐步操作';
+   return;
+ }
+ $('watchBar').classList.toggle('paused',paused);
+ $('watchBar').classList.toggle('thinking',thinking);
+ $('watchState').textContent=thinking?(paused?'本步后暂停':'对手思考中'):paused?'对手已暂停':pending?'对手行动':'对手速度';
+ $('watchPause').textContent=paused?'继续':'暂停';
+ $('watchPause').setAttribute('aria-pressed',String(paused));
+ $('watchNext').disabled=!pending||busy;
+}
+function scheduleAI(){
+ clearTimeout(aiTimer);
+ watchStatus();
+ if(busy||paused||!watching()||document.hidden||document.querySelector('dialog[open]'))return;
+ const at=live;
+ aiTimer=setTimeout(()=>{if(live===at&&watching()&&!paused&&!document.hidden&&!document.querySelector('dialog[open]'))advanceAI()},pace());
+}
+function advanceAI(){
+ if(!watching()||busy)return;
+ const {sessionId,revision}=live;
+ clearTimeout(aiTimer);
+ run(async()=>{
+  thinking=true;document.body.classList.add('aiStep');watchStatus();
+  try{
+   const frame=await api('aiStep',{sessionId,revision});
+   if(frame.sessionId!==sessionId||frame.revision!==revision+1)throw new Error('对手进度不同步，请点「对战」重新读取。');
+   playFrame(frame);
+  }catch(e){
+   paused=true;
+   // A retry must start from the service's revision, even after a lost response.
+   try{await displayLive()}catch{}
+   throw e;
+  }finally{thinking=false;document.body.classList.remove('aiStep')}
+ });
+}
+function singleAI(){
+ if(!watching()||busy)return;
+ paused=true;advanceAI();
+}
+$('watchPause').onclick=()=>{paused=!paused;scheduleAI()};
+$('watchNext').onclick=singleAI;
+$('watchSpeed').onchange=()=>{
+ try{localStorage.setItem('cardlab.speed',$('watchSpeed').value)}catch{}
+ scheduleAI();
+};
+try{
+ const saved=localStorage.getItem('cardlab.speed');
+ if([...$('watchSpeed').options].some(o=>o.value===saved))$('watchSpeed').value=saved;
+}catch{}
+document.addEventListener('visibilitychange',scheduleAI);
+document.addEventListener('close',scheduleAI,true);
+document.addEventListener('keydown',e=>{
+ if(e.key!=='ArrowRight'||!watching()||e.repeat||e.target.matches('input, select, textarea')||document.querySelector('dialog[open]'))return;
+ e.preventDefault();singleAI();
+});
+const unitsOf=side=>[side.leader,...side.board,side.stage].filter(Boolean);
+const unitNode=uid=>document.querySelector('#table .card[data-uid="'+uid+'"]');
+const donNode=uid=>document.querySelector('#boardPage [data-don-uid="'+uid+'"]');
+const rectOf=n=>n?.getBoundingClientRect();
+function motionLine(x1,y1,x2,y2,color){
+ const n=div('aimLine'),dx=x2-x1,dy=y2-y1;
+ Object.assign(n.style,{left:x1+'px',top:y1+'px',width:Math.max(0,Math.hypot(dx,dy)-9)+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'});
+ if(color)n.style.setProperty('--trail',color);
+ document.body.append(n);return n;
+}
+function animateFrame(old,view,bounds){
+ if(!Element.prototype.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const duration=Math.min(640,pace()*.85);
+ const flash=(n,color='#7effd1')=>n?.animate(
+  [{outline:'1px solid transparent'},{outline:'3px solid '+color,boxShadow:'0 0 23px '+color+'99',offset:.35},{outline:'1px solid transparent'}],
+  {duration,easing:'ease-out'});
+ function fly(from,n){
+  if(!from||!n)return flash(n);
+  const dest=rectOf(n),pic=n.querySelector('img');
+  if(!pic||!dest.width||!from.width)return flash(n);
+  const ghost=pic.cloneNode(false);
+  ghost.className='flight';ghost.alt='';ghost.setAttribute('aria-hidden','true');
+  Object.assign(ghost.style,{left:dest.left+'px',top:dest.top+'px',width:dest.width+'px',height:dest.height+'px'});
+  document.body.append(ghost);
+  const dx=from.left+from.width/2-dest.left-dest.width/2,dy=from.top+from.height/2-dest.top-dest.height/2;
+  const fx=ghost.animate([{transform:'translate('+dx+'px,'+dy+'px) scale(.72)',opacity:.5},{transform:'none',opacity:1}],{duration:duration*.72,easing:'cubic-bezier(.2,.72,.25,1)'});
+  fx.onfinish=fx.oncancel=()=>ghost.remove();
+  n.animate([{opacity:0},{opacity:0,offset:.65},{opacity:1}],{duration});
+  flash(n);
+ }
+ for(const side of ['me','other']){
+  const was=old[side],now=view[side],prev=unitsOf(was);
+  for(const u of unitsOf(now)){
+   const before=prev.find(x=>x.uid===u.uid),node=unitNode(u.uid);
+   if(!before)fly(bounds[side],node);
+   else if(before.power!==u.power||before.rested!==u.rested||before.attached!==u.attached)flash(node);
+  }
+  if(was.life!==now.life)flash(document.querySelector((side==='me'?'#bottomInfo':'#topInfo')+' .life'),'#ff8394');
+  if(now.handCount>was.handCount){
+   const hand=$(side==='me'?'cards':'otherCards');
+   for(const n of [...hand.children].slice(was.handCount))n.animate([{translate:'0 '+(side==='me'?'-28px':'28px'),opacity:0},{translate:'0 0',opacity:1}],{duration});
+  }
+ }
+ for(const e of view.events){
+  if(e.type==='attack'){
+    const a=rectOf(unitNode(e.source)),b=rectOf(unitNode(e.target));
+    if(a&&b){
+      const line=motionLine(a.x+a.width/2,a.y+a.height/2,b.x+b.width/2,b.y+b.height/2);
+      const fx=line.animate([{opacity:0,scale:'0 1'},{opacity:1,scale:'1 1',offset:.35},{opacity:1,offset:.8},{opacity:0}],{duration});
+      fx.onfinish=fx.oncancel=()=>line.remove();
+    }
+  }
+  if(e.source>0)flash(unitNode(e.source),'#8ddaff');
+  if(e.target>0)flash(unitNode(e.target),'#ffb774');
+  if(e.type==='donMove')for(const uid of e.donIds||[]){
+    const n=donNode(uid);
+    if(e.to==='attached')fly(bounds.don.get(uid),n);
+    else flash(n,'#ffce7b');
+  }
+ }
+ for(const n of $('events').querySelectorAll('.latest'))n.animate([{background:'#40c49d36'},{background:'#4ea99212'}],{duration:duration*1.4});
+ const note=$('choices').querySelector('.aiNote');
+ note?.animate([{opacity:.25,translate:'0 -6px'},{opacity:1,translate:'0 0'}],{duration:duration*.55});
+}
+function playFrame(view,move=null){
+ const old=live;
+ const bounds={me:rectOf(move?.hand>=0?$('cards').children[move.hand]:$('cards')),other:rectOf($('otherCards')),
+  don:new Map([...document.querySelectorAll('[data-don-uid]')].map(n=>[Number(n.dataset.donUid),rectOf(n)]))};
+ live=view;draw(view,move||{kind:'opponent'});
+ animateFrame(old,view,bounds);
+}
+function aiNote(v){
+ const note=div('aiNote',make('small','',v.revision?'刚刚发生':'等待对手选择起手'));
+ note.setAttribute('aria-live','polite');
+ let lines=v.events.filter(e=>e.type!=='donMove'&&e.type!=='privateDraw');
+ if(!lines.length)lines=v.events;
+ if(!lines.length&&v.revision)note.append(make('p','','对手处理了未公开的选择。'));
+ const entry=lines.find(e=>e.seat===1&&e.type==='enter'&&e.card);
+ const id=entry?.card||lines.find(e=>e.seat===1&&e.card)?.card||lines.find(e=>e.seat===1)?.text?.match(printedId)?.[0];
+ // Keep the full log. The compact notice only needs the combined line if
+ // both the effect and the resulting entry announced the same character.
+ if(entry&&lines.some(e=>e!==entry&&e.seat===entry.seat&&e.text.includes('从手牌登场 '+entry.card))){
+   lines=lines.filter(e=>e!==entry);
+ }
+ if(id&&printedName(id)){
+   const face=div('playedFace');cardFace(face,id,{zoom:true,small:true});note.append(face);
+ }
+ for(const e of lines)note.append(make('p','',seatName(e.seat)+'　'+e.text));
+ return note;
 }
 const randomSeed=()=>1+Math.floor(Math.random()*2147483647);
 async function displayLive(){
  const view=await api('view');
+ // Reopened tables skip the deck picker. Old log entries can mention
+ // public cards no longer present in the current view.
+ if(!publicCardIndex)try{await deckWorkshop.loadCatalog()}catch{/* Use names available in this view. */}
  live=view;book=null;imported=false;eye='p0';draw(view);
 }
 async function start(){
  if(!$('seed').reportValidity())return;
  const seed=Number($('seed').value);
- const view=await api('start',{sample:$('sample').value,seed,first:Number($('first').value)});
+ const decks={left:$('leftDeck').value,right:$('rightDeck').value};
+ const view=await api('start',{...decks,seed,first:Number($('first').value),opponent:$('opponent').value,single:true});
  live=view;book=null;imported=false;eye='p0';draw(view);
 }
+const ordinaryFee=a=>a.don?.zone==='active'&&a.don.destination==='rested';
+const multiAttach=a=>a.kind==='attach'&&a.don?.count===1&&a.don.zone==='active'&&a.don.destination==='attached';
+function needsDon(a){
+ if(choosesEnemyDon(a))return !pickedDon.has(a.amount);
+ if(!a.don)return false;
+ if(!fitsDon(a))return true;
+ if(ordinaryFee(a))return false;
+ return multiAttach(a)?!pickedDon.size:pickedDon.size!==a.don.count;
+}
 function perform(a){
- if(book||!live||live.actor!==0||!live.actions.includes(a))return;
+ if(busy||book||!live||live.actor!==0||!live.actions.includes(a))return;
  if(choosesEnemyDon(a)&&!pickedDon.has(a.amount))return msg('请先点选对方的咚。');
- if(a.don&&(!fitsDon(a)||a.don.count!==pickedDon.size))return msg('请先选好要使用的 '+a.don.count+' 张'+zoneLabel(a.don.zone)+'咚。');
- const {revision,sessionId}=live;
+ if(needsDon(a))return msg('请先选好要使用的 '+a.don.count+' 张'+zoneLabel(a.don.zone)+'咚。');
+ const {sessionId,turn}=live,ids=[...pickedDon];
+ // Ordinary costs can fill in unselected DON. Never substitute identities
+ // for transfers, returns, detaching, or any explicit selection.
+ if(ordinaryFee(a))for(const id of a.don.eligible){
+   if(ids.length===a.don.count)break;
+   if(!ids.includes(id))ids.push(id);
+ }
+ const batches=multiAttach(a)?ids.map(id=>[id]):[ids];
+ hideQuick();
  run(async()=>{
   try{
-   const view=await api('step',{revision,key:a.key,sessionId,...(a.don?{donIds:[...pickedDon]}:{})});
-   live=view;draw(view,a);
+   for(const [i,donIds] of batches.entries()){
+     const next=i===0?a:live.actions.find(m=>multiAttach(m)&&m.target===a.target&&fitsDon(m,donIds));
+     if(i>0&&(!next||live.actor!==0||live.turn!==turn||live.phase!=='main'||live.sessionId!==sessionId)){
+       msg('出现新选择，已停止连续贴咚。');break;
+     }
+     const frame=await api('step',{revision:live.revision,key:next.key,sessionId,single:true,...(next.don?{donIds}:{})});
+     playFrame(frame,next);
+     if(i+1<batches.length)await new Promise(resolve=>setTimeout(resolve,360));
+   }
   }catch(e){
    if(e.code)await displayLive();
    throw e;
@@ -557,6 +1136,12 @@ function perform(a){
 function visibleId(id){
  const c=current.cards;
  return c&&Object.hasOwn(c,id)?c[id]:{};
+}
+function isVerifiedSeries(id){
+ return /^(?:learn-\d{3,42}|basics-\d{3})$/.test(id);
+}
+function candidateRun(id){
+ return /^(learn-\d{3,42})-preview$/.exec(id)?.[1];
 }
 function seatName(seat){
  if(seat!==0&&seat!==1)return '系统';
@@ -570,11 +1155,11 @@ function handValues(id,seat,index){
  const side=index>=0?[current.me,current.other].find(s=>s.seat===seat&&canSeePrivate(s)&&s.hand?.[index]===id):null;
  return {cost:side?.handCosts?.[index]??d.cost,counter:side?.handCounters?.[index]??d.counter};
 }
-function cardInfo(id,seat=-1,index=-1){
+function cardInfo(id,seat=-1,index=-1,omitIdentity=false){
  const d=visibleId(id),{cost,counter}=handValues(id,seat,index);
  const fee=d.cost!=null&&cost!==d.cost?'当前费用 '+cost+'（原 '+d.cost+'）':d.kind!=='leader'&&cost!=null?'费用 '+cost:'';
  const guard=(counter??0)!==(d.counter??0)?'当前反击 +'+counter+'（原 +'+(d.counter||0)+'）':counter?'反击 +'+counter:'';
- return [id,d.name,types[d.kind],fee,d.power?'力量 '+d.power:'',guard,Array.isArray(d.traits)?d.traits.join(' / '):'',d.description].filter(Boolean).join(' · ');
+ return [...(omitIdentity?[]:[id,d.name||printedName(id)]),types[d.kind],fee,d.power?'力量 '+d.power:'',guard,Array.isArray(d.traits)?d.traits.join(' / '):'',d.description].filter(Boolean).join(' · ');
 }
 function unitState(u){
  const attached=[current.me,current.other].flatMap(s=>(s.don||[]).filter(t=>t.zone==='attached'&&t.target===u.uid).map(t=>t.uid));
@@ -599,11 +1184,12 @@ function relatedActions(v){
 function fitsDon(a,ids=[...pickedDon]){
  if(choosesEnemyDon(a))return ids.length===0||ids.length===1&&ids[0]===a.amount;
  const spec=a.don;
- return spec&&spec.count>=ids.length&&ids.every(id=>spec.eligible.includes(id)&&
-   current.me.don?.some(t=>t.uid===id&&(spec.zone==='field'?t.zone!=='deck':t.zone===spec.zone)&&t.seat===current.actor));
+ return spec&&(spec.count>=ids.length||multiAttach(a))&&ids.every(id=>spec.eligible.includes(id)&&
+   [current.me,current.other].some(s=>s.don?.some(t=>t.uid===id&&(spec.zone==='field'?t.zone!=='deck':spec.zone==='cost'?['active','rested'].includes(t.zone):t.zone===spec.zone))));
 }
 function pickDon(id){
  if(book||busy||current.actor!==current.me.seat)return;
+ aiming=null;
  if(!pickedDon.delete(id)){
    const next=[...pickedDon,id];
    // A new zone or a full selection starts a new payment.
@@ -638,22 +1224,76 @@ function inspectDon(s,token=null){
      const row=div('donGroup',span(donZones[zone]+' · '+cards.length));
      for(const t of cards){
        const jump=btn('#'+t.uid+(t.zone==='attached'?' → #'+t.target:''),()=>inspectDon(s,t));
-       jump.title=donPlace(t,s);row.append(jump);
+       jump.title=cardNames(donPlace(t,s));row.append(jump);
      }
      body.append(row);
    }
  }
  if(!$('inspect').open)$('inspect').showModal();
 }
+const zoomFace=make('img');
+zoomFace.id='zoomFace';zoomFace.hidden=true;zoomFace.alt='';document.body.append(zoomFace);
+let zoomTimer;
+function hideFace(){
+ clearTimeout(zoomTimer);zoomFace.onload=null;zoomFace.hidden=true;
+}
+function showFace(host,id,img){
+ hideFace();
+ if(!/^(?:(?:OP|EB|PRB|ST)\d{2}|P)-\d{3}$/.test(id)&&!['Don','DonBack','Back'].includes(id))return;
+ zoomTimer=setTimeout(()=>{
+   if(!host.isConnected||!host.matches(':hover,:focus-visible')||img&&!img.naturalWidth)return;
+   // A modal dialog lives above the rest of the document, regardless of z-index.
+   const layer=host.closest('dialog[open]')||document.body;
+   if(zoomFace.parentNode!==layer)layer.append(zoomFace);
+   const r=host.getBoundingClientRect(),w=Math.min(430,innerWidth*.34,innerHeight*.51);
+   const x=r.right+w+28<innerWidth?r.right+14:r.left-w-14;
+   zoomFace.style.left=Math.max(8,x)+'px';
+   zoomFace.style.top=Math.max(10,Math.min(innerHeight-w*1.48-12,r.top+r.height/2-w*.7))+'px';
+   zoomFace.onerror=hideFace;
+   zoomFace.onload=()=>{if(host.isConnected&&host.matches(':hover,:focus-visible'))zoomFace.hidden=false};
+   zoomFace.src='/cards/'+id+'.png';
+ },190);
+}
+function previewTarget(node){
+ const host=node.closest('.cardRef,select');
+ return host?.matches('.cardRef')||host?.selectedOptions?.[0]?.dataset.previewId?host:null;
+}
+document.addEventListener('pointerover',e=>{
+ const ref=previewTarget(e.target);
+ if(ref&&!ref.contains(e.relatedTarget))showFace(ref,ref.dataset.previewId||ref.selectedOptions[0].dataset.previewId);
+});
+document.addEventListener('pointerout',e=>{
+ const ref=previewTarget(e.target);
+ if(ref&&!ref.contains(e.relatedTarget))hideFace();
+});
+for(const event of ['pointerdown','close','change'])document.addEventListener(event,hideFace,true);
+function cardFace(host,id,{zoom=false,small=false}={}){
+ if(typeof id!=='string'||!/^(?:(?:OP|EB|PRB|ST)[0-9]{2}-[0-9]{3}|P-[0-9]{3}|Don|DonBack|Back)$/.test(id))return;
+ const img=make('img','tableImage');
+ img.alt='';img.draggable=false;
+ img.onload=()=>{host.classList.add('imaged')};
+ img.onerror=()=>{host.classList.remove('imaged');img.remove()};
+ host.prepend(img);
+ const full='/cards/'+id+'.png';
+ img.src=small?'/cards/'+id+'_small.png':full;
+ if(!zoom)return;
+ const show=()=>showFace(host,id,img);
+ host.addEventListener('mouseenter',show);host.addEventListener('focus',show);
+ for(const event of ['mouseleave','blur','click'])host.addEventListener(event,hideFace);
+}
+window.addEventListener('blur',hideFace);
+document.addEventListener('scroll',hideFace,true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideFace()});
 function donButton(s,t){
  const canPick=!book&&current.actor===0&&current.actions.some(a=>fitsDon(a,[t.uid]));
  const moved=book&&current.events.some(e=>e.type==='donMove'&&e.donIds?.includes(t.uid));
  const button=btn('',()=>canPick?pickDon(t.uid):inspectDon(s,t),'token '+t.zone+(canPick?' available':'')+(moved?' moved':''));
  const face=span('','donFace');
  face.append(span('咚!!','impact'),span('+1000','bonus'));
+ cardFace(face,'Don');
  button.classList.toggle('frozen',!!t.frozen);
  button.append(face,span((t.frozen?'冻 ':'')+'#'+t.uid,'serial'));
- button.title='咚 #'+t.uid+' · '+donPlace(t,s)+(canPick?' · 点击选择':' · 查看记录');
+ button.title='咚 #'+t.uid+' · '+cardNames(donPlace(t,s))+(canPick?' · 点击选择':' · 查看记录');
  button.setAttribute('aria-label',seatName(s.seat)+' · '+button.title);
  button.dataset.donUid=t.uid;
  if(canPick)button.dataset.don=t.uid;
@@ -663,6 +1303,7 @@ function donRack(s){
  const count=s.don.filter(t=>t.zone==='deck').length;
  const stack=btn('',()=>inspectDon(s),'stack'+(count?'':' depleted'));
  stack.append(span('咚卡组'),make('b','',count));
+ if(count)cardFace(stack,'DonBack');
  stack.title='咚卡组剩余 '+count+' 张 · 查看本方所有咚的编号与去向';
  stack.setAttribute('aria-label',seatName(s.seat)+' · '+stack.title);
  const spread=div('spread');
@@ -695,8 +1336,8 @@ function donControls(list){
  if(!candidates.length&&!n&&!opponent)return;
  const largest=candidates.sort((a,b)=>b.count-a.count)[0];
  panel.hidden=false;
- const prompt=n?'已选 '+n+' 张咚':opponent?(opponent.kind==='freezeDon'?'先选对方的横置咚':'先选对方的活动咚'):
-    largest.zone==='field'?'可选活动、横置或已附着的咚':largest.zone==='rested'?'请先选横置咚':largest.zone==='attached'?'请在领袖或人物上选附着咚':'先点选咚卡，再选择操作';
+ const prompt=n?'已选 '+n+' 张咚'+(list.some(multiAttach)?'，点己方卡附着':''):opponent?(opponent.kind==='freezeDon'?'先选对方的横置咚':'先选对方的活动咚'):
+    largest.zone==='field'?'可选活动、横置或已附着的咚':largest.zone==='rested'?'请先选横置咚':largest.zone==='attached'?'请在领袖或人物上选附着咚':list.some(ordinaryFee)?'费用可自动付，也可先选咚':'先选咚，再点附着目标';
  const note=span(prompt,'grow');note.title=donNumbers([...pickedDon]);panel.append(note);
  if(n)panel.append(btn('清空',()=>{pickedDon.clear();refreshSelection()}));
  if(largest&&largest.count>n){
@@ -715,7 +1356,10 @@ function pile(name,ids){
  $('inspectTitle').textContent=name;
  const box=$('inspectBody');box.replaceChildren();
  if(!ids.length)box.append(make('p','','暂无卡牌'));
- ids.forEach((id,i)=>box.append(div('entry',span(String(i+1)+'  ','mono'),span(cardInfo(id)))));
+ ids.forEach((id,i)=>{
+   const row=div('entry withArt',span(String(i+1),'mono'),span(cardInfo(id)));
+   cardFace(row,id);box.append(row);
+ });
  $('inspect').showModal();
 }
 function stat(name,n,image,fn){
@@ -725,8 +1369,11 @@ function stat(name,n,image,fn){
 }
 function side(info,s){
  info.className='side p'+s.seat;
- const who=book?seatName(s.seat):s.seat===0?'你':'测试对手';
- const note=s.onPlaySuppressed?'登场效果无效':s.noOwnLifeToHand?'己方效果限取生命':book?(s.seat===current.turnOwner?'回合方':'非回合方'):s.seat===0?'1 号位':'均匀随机';
+ const specialist=!book&&s.seat===1&&current.specialist;
+ const trial=candidateRun(current.opponent);
+ const who=book?seatName(s.seat):s.seat===0?'你':specialist?specialist.title:trial?'候选版':isVerifiedSeries(current.opponent)?'正式版':current.opponent?.startsWith('turn-')?'回合训练':current.opponent?.startsWith('curriculum')?'基础攻防':'测试对手';
+ const practice=specialist?.inheritedGames?'累计 '+(specialist.inheritedGames+specialist.games).toLocaleString('zh-CN')+' 局':specialist?specialist.games+' / '+specialist.target+' 局':'';
+ const note=s.onPlaySuppressed?'登场效果无效':s.noOwnLifeToHand?'己方效果限取生命':book?(s.seat===current.turnOwner?'回合方':'非回合方'):s.seat===0?'1 号位':specialist?practice:trial?trial:isVerifiedSeries(current.opponent)?current.opponent:current.opponent?.endsWith('-preview')?'回合候选':current.opponent?.startsWith('turn-')?'回合模型':current.opponent?.startsWith('curriculum')?'专项模型':current.opponent&&current.opponent!=='random'?'实验模型':'均匀随机';
  const identity=div('identity',div('avatar',icon(s.seat===1&&!book?'bot':'person')),div('',make('strong','',who),make('small','',note)));
  const lives=div('lifecards');
  for(let i=0;i<Math.min(s.life,10);i++){
@@ -736,6 +1383,7 @@ function side(info,s){
      if(seen.faceUp){el.classList.add('faceUp');el.textContent='明';}
      el.onclick=()=>pile(who+' · 生命区第 '+seen.position+' 张',[seen.id]);
    }
+   cardFace(el,seen?.faceUp?seen.id:'Back',{zoom:!!seen?.faceUp});
    lives.append(el);
  }
  const awaiting=current.phase==='mulligan';
@@ -749,10 +1397,19 @@ function side(info,s){
  leader.setAttribute('aria-label',seatName(s.seat)+' · 领袖区');
  const stage=s.stage?btn('舞台',()=>pile('舞台区',[s.stage.id]),'stat'):null;
  const stats=div('stats',stat('牌库',s.deckCount,'deck'),stat('废弃',s.trash.length,'trash',()=>pile(who+' · 废弃区',s.trash)));
+ if(stage)cardFace(stage,s.stage.id,{zoom:true,small:true});
  if(stage)stats.prepend(stage);
  const captain=div('captain',span('领袖','leaderTag'),span(visibleId(s.leader.id).name||s.leader.id,'leaderName'));
  info.replaceChildren(identity,life,leader,captain,stats);
 }
+function fitHandToggle(node){
+ const toggle=node.querySelector('.handToggle');
+ if(!toggle)return;
+ const box=node.querySelector('.cards');
+ toggle.hidden=!box.classList.contains('handWide')&&parseFloat(getComputedStyle(box.firstElementChild).marginRight)>=0;
+}
+const handResize=new ResizeObserver(entries=>entries.forEach(entry=>fitHandToggle(entry.target)));
+handResize.observe($('topResources'));handResize.observe($('bottomResources'));
 function resources(node,s){
  node.className='resources p'+s.seat;
  const spare=s.restedDon,attached=s.totalDon-s.activeDon-spare;
@@ -783,20 +1440,40 @@ function resources(node,s){
    head.append(bottom);
  }
  const h=div('hand',head,box);
+ box.style.setProperty('--intervals',Math.max(1,s.handCount-1));
+ if(canSeePrivate(s)&&s.hand?.length>1){
+   const toggle=btn('',()=>{
+     setWide(!box.classList.contains('handWide'));
+     const active=box.querySelector('.active');
+     box.scrollLeft=active?active.offsetLeft-(box.clientWidth-active.offsetWidth)/2:0;
+     fitHandToggle(node);
+   },'handToggle');
+   toggle.setAttribute('aria-controls',box.id);
+   function setWide(wide){
+     box.classList.toggle('handWide',wide);
+     toggle.setAttribute('aria-pressed',String(wide));
+     toggle.textContent=wide?'合拢':'展开';
+     toggle.title=wide?'平铺模式下点击合拢手牌':'平铺手牌，可横向滚动查看';
+   }
+   setWide(!!node.querySelector('.handWide'));
+   head.append(toggle);
+ }
  if(!s.handCount)box.append(span('暂无手牌','emptyhand'));
- else if(canSeePrivate(s)&&Array.isArray(s.hand))s.hand.forEach((id,i)=>box.append(card(id,null,i,s.seat)));
- else for(let i=0;i<Math.min(50,s.handCount);i++)box.append(div('closed',icon('back')));
+ else if(canSeePrivate(s)&&Array.isArray(s.hand))s.hand.forEach((id,i)=>{
+   const item=card(id,null,i,s.seat);
+   item.append(div('handSurface',...item.childNodes));
+   box.append(item);
+ });
+ else for(let i=0;i<Math.min(50,s.handCount);i++){
+   const back=div('closed',icon('back'));cardFace(back,'Back');box.append(back);
+ }
  node.replaceChildren(area,h);
+ fitHandToggle(node);
 }
 function card(id,unit=null,hand=-1,handSeat=-1){
  const d=visibleId(id),hero=d.kind==='leader',attacking=unit&&current.battle?.attacker===unit.uid,defending=unit&&current.battle?.target===unit.uid;
  const uid=unit?.uid??-1;
- const card=btn('',()=>{
-   if(selection?.uid===uid&&selection?.hand===hand&&selection?.handSeat===handSeat)selection=null;
-   else selection={id,uid,hand,unit,handSeat};
-   if(pickedDon.size&&!relatedActions(current).some(a=>fitsDon(a)))pickedDon.clear();
-   refreshSelection();
- },'card');
+ const card=btn('',()=>selectCard({id,uid,hand,unit,handSeat}),'card');
  const {cost=0,counter}=handValues(id,handSeat,hand);
  const type=d.kind||'character',power=attacking?current.battle.attackPower:defending?current.battle.defensePower:unit?.power??d.power;
  const selected=unit?(unit.rested?'横置':hero?'领袖':unit.fresh?'登场':'活动'):'';
@@ -816,6 +1493,7 @@ function card(id,unit=null,hand=-1,handSeat=-1){
  if(unit?.attached)bot.append(span('+'+unit.attached+'咚','tag good'));
  const mark=hero?'king':art[id]||['flag','waves','north','shield','target','wing','attack'][Math.max(0,Math.floor(cost))%7];
  card.append(icon(mark,'emblem'),div('top',tag1,tag2),bot,div('card-id',span(id)));
+ cardFace(card,id,{zoom:true,small:true});
  card.title=[cardInfo(id,handSeat,hand),unit?'实时力量 '+power+' · '+selected+' · '+unit.attached+' 咚':'',unit?unitState(unit):''].filter(Boolean).join(' · ');
  card.setAttribute('aria-label',card.title);return card;
 }
@@ -846,7 +1524,9 @@ function turn(v){
  }
  strip.append(span('','grow'));
  const end=v.actions.find(a=>a.kind==='end');
+ const skip=v.actions.find(a=>a.kind===(v.phase==='block'?'pass':'resolve'));
  if(!book&&end)strip.append(btn('结束回合',()=>perform(end),'','end'));
+ else if(!book&&skip&&['block','counter'].includes(v.phase))strip.append(btn(v.phase==='block'?'不阻挡':'结算攻击',()=>perform(skip),'','next'));
  else strip.append(span('第 '+v.revision+' 步','pill'));
 }
 function recent(v){
@@ -857,7 +1537,8 @@ function recent(v){
    if(e.turn>0&&e.turn!==t){
      t=e.turn;const divi=div('entry',span('TURN '+String(t).padStart(2,'0'),'mark'),span('·','muted'),span('回合 '+t,'muted'));fragment.append(divi);
    }
-   fragment.append(div('entry p'+Number(e.seat),span(String(i+1).padStart(2,'0'),'mono'),make('b','',seatName(e.seat)),span(e.text)));
+   const latest=i>=lines.length-v.events.length;
+   fragment.append(div('entry p'+Number(e.seat)+(latest?' latest':''),span(String(i+1).padStart(2,'0'),'mono'),make('b','',seatName(e.seat)),span(e.text)));
  });
  $('logCount').textContent=lines.length+' 条';
  if(!lines.length)fragment.append(div('spacer','暂无事件'));
@@ -884,6 +1565,7 @@ function describe(a){
  if(a.don){
    const d=a.don;
    if(book)facts.push(donDestinations[d.destination]+' '+d.count+' 张'+zoneLabel(d.zone)+'咚');
+   else if(ordinaryFee(a)&&pickedDon.size<d.count)facts.push(pickedDon.size?'自动补付 '+(d.count-pickedDon.size)+' 咚':'自动支付');
    else if(pickedDon.size<d.count)facts.push((pickedDon.size?'还需':'先选')+' '+(d.count-pickedDon.size)+' 张'+zoneLabel(d.zone)+'咚');
    else facts.push(donDestinations[d.destination]+' '+donNumbers([...pickedDon]));
  }
@@ -922,17 +1604,18 @@ function appendSearch(v,choices,list,nextKey){
    btn('查看详情',()=>pile(title,s.search),'ghost')));
  s.search.forEach((id,i)=>{
    const card=visibleId(id),actions=positions.filter(a=>a.amount===i+1);
-   const text=[card.name&&id,types[card.kind],card.cost!=null?card.cost+' 费':'',card.power?'力量 '+card.power:''].filter(Boolean).join(' · ');
+   const text=[types[card.kind],card.cost!=null?card.cost+' 费':'',card.power?'力量 '+card.power:''].filter(Boolean).join(' · ');
    for(const a of actions.length?actions:[null]){
      const recorded=a&&nextKey&&a.key===nextKey;
      const row=btn('',()=>{if(a)perform(a)},'action peek'+(!a?' unavailable':recorded?' selected':''));
-     const item=div('grow',span(card.name||id));
+     const item=div('grow',cardRef(id));
      if(text)item.append(make('small','',text));
      const verb=!a?'不可选':a.kind==='bottom'?'放底':'拿取';
      row.append(span(String(i+1).padStart(2,'0'),'mono'),item,span(verb,'pick'));
+     cardFace(row,id,{zoom:true,small:true});
      if(recorded)row.append(icon('check'));
-     row.disabled=!!book||!a||!!(a.don&&(!fitsDon(a)||pickedDon.size!==a.don.count));
-     row.title=[a?.label,cardInfo(id)].filter(Boolean).join(' · ');
+     row.disabled=!!book||!a||needsDon(a);
+     row.title=[a?.label&&cardNames(a.label),cardInfo(id,-1,-1,a?.label?.includes(id))].filter(Boolean).join(' · ');
      row.setAttribute('aria-label','第 '+(i+1)+' 张 · '+verb+' · '+row.title);
      choices.append(row);
    }
@@ -940,6 +1623,157 @@ function appendSearch(v,choices,list,nextKey){
  // Keep the pass option (amount zero) and any additional legal actions.
  return list.filter(a=>!positions.includes(a));
 }
+// Direct manipulation always resolves to an action from the current legal list.
+const quick=div('quickActions');
+quick.hidden=true;quick.setAttribute('role','group');quick.setAttribute('aria-label','选卡操作');document.body.append(quick);
+let aiming=null,dragging=null;
+function hideQuick(){
+ quick.hidden=true;quick.replaceChildren();
+ document.querySelectorAll('.aimTarget,.canAct').forEach(n=>n.classList.remove('aimTarget','canAct'));
+}
+function cancelPick(){
+ finishDrag();selection=null;aiming=null;pickedDon.clear();refreshSelection();
+}
+function isMine(){
+ return !book&&!!live&&current===live&&live.actor===0&&!$('boardPage').hidden;
+}
+function directEffect(a){
+ if(current.phase!=='effect'||a.kind!=='select'||a.target<0||needsDon(a))return false;
+ // A single unit can appear as both target and targets:[uid]. Avoid committing
+ // a one-unit subset while the same effect offers multiple simultaneous targets.
+ if(a.targets?.length&&(a.targets.length!==1||a.targets[0]!==a.target))return false;
+ return !current.actions.some(other=>other.kind==='select'&&other.source===a.source&&
+   (other.targets?.length>1||(other!==a&&other.target===a.target)));
+}
+function selectCard(item){
+ if(busy&&!book)return;
+ const {uid,hand,handSeat}=item;
+ if(isMine()&&uid>=0){
+   const targets=current.actions.filter(a=>a.target===uid);
+   const attach=targets.find(a=>pickedDon.size&&multiAttach(a)&&!needsDon(a));
+   if(attach)return perform(attach);
+   if(aiming){
+     const legal=aiming.filter(a=>a.target===uid);
+     if(legal.length===1)return perform(legal[0]);
+     if(legal.length>1)return msg('这个目标有多种选择，请从右侧选择具体效果。');
+     if(selection?.uid!==uid)return msg('请选择高亮目标，或按 Esc 取消。');
+   }
+   const effect=targets.filter(directEffect);
+   if(effect.length===1)return perform(effect[0]);
+ }
+ aiming=null;
+ if(selection?.uid===uid&&selection.hand===hand&&selection.handSeat===handSeat)selection=null;
+ else selection=item;
+ if(pickedDon.size&&!relatedActions(current).some(a=>fitsDon(a)))pickedDon.clear();
+ refreshSelection();
+}
+function positionQuick(){
+ if(quick.hidden)return;
+ const n=document.querySelector('#boardPage .card.active');
+ if(!n)return hideQuick();
+ const r=rectOf(n),w=quick.offsetWidth,h=quick.offsetHeight;
+ quick.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+(r.width-w)/2))+'px';
+ quick.style.top=(r.top-h>64?r.top-h-9:r.bottom+9)+'px';
+}
+function quickActions(list){
+ hideQuick();
+ if(!isMine())return;
+ const actions=current.actions;
+ for(const node of document.querySelectorAll('#boardPage .card')){
+   const u=Number(node.dataset.uid),h=Number(node.dataset.hand);
+   const ready=actions.some(a=>u>=0?['attack','block','activate'].includes(a.kind)&&a.source===u:
+    current.phase!=='mulligan'&&Number(node.dataset.handSeat)===0&&matchesHand(a,h));
+   node.classList.toggle('canAct',ready);
+   if(u>=0&&((aiming||[]).some(a=>a.target===u)||
+      actions.some(a=>a.target===u&&((pickedDon.size&&multiAttach(a)&&!needsDon(a))||
+      directEffect(a)))))node.classList.add('aimTarget');
+ }
+ if(!selection||current.phase==='mulligan'||searchSide(current))return;
+ const {uid,hand}=selection;
+ const group=list.filter(a=>uid>=0?a.source===uid&&['attack','block','activate'].includes(a.kind):
+   a.hand===hand&&hand>=0&&!['search','bottom','orderBottom','orderTop'].includes(a.kind));
+ if(!group.length)return;
+ const added=new Set();
+ if(aiming)quick.append(span(aiming[0].kind==='attack'?'点选攻击目标':'点选替换对象'));
+ else for(const a of group){
+   if(added.has(a.kind)||needsDon(a))continue;
+   const same=group.filter(b=>b.kind===a.kind);
+   const targeted=a.kind==='attack'||a.kind==='replace';
+   if(!targeted&&same.length!==1)continue;
+   const names={play:visibleId(selection.id).kind==='event'?'使用':'登场',activate:'发动效果',attack:'攻击',replace:'替换登场',
+    counter:'反击 +'+a.amount,counterEvent:'反击事件',block:'阻挡',deploy:'效果登场',deployPermanent:'效果登场',
+    discardCost:'弃牌支付',discard:'弃牌',reveal:'展示',pay:'支付',saveDiscard:'弃牌保护'};
+   if(!Object.hasOwn(names,a.kind))continue;
+   added.add(a.kind);
+   const label=names[a.kind]+(ordinaryFee(a)?' · '+a.don.count+' 咚':'');
+   const button=btn(label,()=>{
+     if(targeted){aiming=same;refreshSelection()}
+     else perform(a);
+   },quick.childElementCount?'':'primary',actionIcons[a.kind]||'move');
+   button.title=cardNames(a.label);button.dataset.kind=a.kind;
+   quick.append(button);
+ }
+ if(!quick.childElementCount)return;
+ quick.append(btn('取消',cancelPick,'ghost'));quick.hidden=false;positionQuick();
+}
+window.addEventListener('resize',positionQuick);
+document.addEventListener('scroll',positionQuick,true);
+$('boardPage').addEventListener('contextmenu',e=>{
+ if((selection||pickedDon.size||dragging)&&!book){e.preventDefault();cancelPick()}
+});
+$('boardPage').addEventListener('click',e=>{
+ if((selection||pickedDon.size)&&!busy&&e.target.closest('.play')&&!e.target.closest('button,input,select,.cardRef'))cancelPick();
+});
+function finishDrag(){
+ dragging?.line?.remove();dragging=null;document.body.classList.remove('aiming');
+ document.querySelectorAll('.dropReady').forEach(n=>n.classList.remove('dropReady'));
+}
+$('boardPage').addEventListener('dragstart',e=>{if(e.target.closest('.card,.token'))e.preventDefault()});
+$('boardPage').addEventListener('pointerdown',e=>{
+ if(!isMine()||busy||e.button!==0)return;
+ const node=e.target.closest('.card,[data-don]');
+ if(!node)return;
+ const uid=Number(node.dataset.uid),hand=Number(node.dataset.hand),don=Number(node.dataset.don);
+ const options=live.actions.filter(a=>Number.isInteger(don)?multiAttach(a)&&fitsDon(a,[don]):
+   uid>=0?a.kind==='attack'&&a.source===uid:hand>=0&&a.hand===hand&&['play','replace','counter','counterEvent','deploy','deployPermanent'].includes(a.kind));
+ if(options.length)dragging={node,options,x:e.clientX,y:e.clientY,at:live,pointer:e.pointerId,don};
+});
+document.addEventListener('pointermove',e=>{
+ const d=dragging;
+ if(!d||e.pointerId!==d.pointer)return;
+ if(!d.line&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)return;
+ if(d.at!==live||busy||!isMine()||!e.buttons)return finishDrag();
+ if(!d.line){
+   hideFace();quick.hidden=true;document.body.classList.add('aiming');
+   for(const a of d.options){
+     if(a.target>=0)unitNode(a.target)?.classList.add('dropReady');
+     if(['play','deploy','deployPermanent'].includes(a.kind))$('bottomRow').classList.add('dropReady');
+   }
+ }
+ d.line?.remove();d.line=motionLine(d.x,d.y,e.clientX,e.clientY,d.options[0].kind==='attack'?'#ff9455':'#73ecc6');
+});
+document.addEventListener('pointerup',e=>{
+ const d=dragging;
+ if(!d||e.pointerId!==d.pointer)return;
+ finishDrag();
+ if(!d.line)return;
+ // Suppress only the synthetic click generated by this drag.
+ const suppress=click=>{click.preventDefault();click.stopImmediatePropagation()};
+ document.addEventListener('click',suppress,{once:true,capture:true});
+ setTimeout(()=>document.removeEventListener('click',suppress,true),0);
+ if(!isMine()||busy||live!==d.at)return;
+ const drop=document.elementFromPoint(e.clientX,e.clientY);
+ const uid=Number(drop?.closest('.card')?.dataset.uid);
+ const matching=d.options.filter(a=>a.target>=0?uid===a.target:drop?.closest('#bottomRow,#bottomInfo'));
+ if(matching.length!==1){refreshSelection();return msg('没有匹配的目标，可点卡选择操作。')}
+ if(Number.isInteger(d.don)){
+   if(!pickedDon.has(d.don))pickedDon.clear();
+   pickedDon.add(d.don);
+ }else if(!matching[0].don||!fitsDon(matching[0]))pickedDon.clear();
+ perform(matching[0]);
+});
+window.addEventListener('blur',finishDrag);
+document.addEventListener('pointercancel',finishDrag);
 function refreshSelection(){
  document.querySelectorAll('.card').forEach(n=>{
    const match=Number(n.dataset.uid)===selection?.uid&&Number(n.dataset.hand)===selection?.hand&&Number(n.dataset.handSeat)===selection?.handSeat;
@@ -957,7 +1791,7 @@ function refreshSelection(){
  $('count').textContent=!book?list.length+' 项':audiences[eye];
  if(selection){
    const {id,uid,hand,unit}=selection;
-   detail.append(btn(pickedDon.size?'取消选卡':'全部操作',()=>{selection=null;refreshSelection()},'reset'),make('b','',id+(uid>=0?' #'+uid:' · 手牌 '+(hand+1))),span(cardInfo(id,selection.handSeat,hand).split(' · ').slice(1).join(' · ')));
+   detail.append(btn(pickedDon.size?'取消选卡':'全部操作',()=>{selection=null;refreshSelection()},'reset'),make('b','',id+(uid>=0?' #'+uid:' · 手牌 '+(hand+1))),span(cardInfo(id,selection.handSeat,hand,true)));
    if(unit&&unitState(unit))detail.append(span(unitState(unit),'state-note'));
  }else if(v.actor===-1){
    detail.append(make('b','',seatName(v.winner)+'获胜'),span('共完成 '+v.revision+' 次操作'));
@@ -997,13 +1831,17 @@ function refreshSelection(){
      setOptions($('audience'),access(),'judge');explainAudience();$('saveDialog').showModal();
    },'','download'));
    choices.append(btn('复盘本局',()=>openReview(),'primary','list'),btn('新对局',newMatch,'','plus'));
+ }else if(!book&&v.actor===1){
+   $('actionsTitle').replaceChildren(icon('move'),'对手行动');
+   $('count').textContent='第 '+v.revision+' 步';
+   choices.append(aiNote(v));
  }else if(!list.length){
    const text=selection?'这张卡当前没有可见操作。':book?step===book.frames.length-1?'已经到达记录末尾。':'此视角已隐藏合法选项。':'等待下一项操作。';
    choices.append(div('spacer',text));
  }else{
    appendSearch(v,choices,list,canSee?diag?.key:null).forEach(a=>{
      const selected=canSee&&a.key===diag?.key;
-     const needDon=!book&&(choosesEnemyDon(a)?!pickedDon.has(a.amount):a.don&&(!fitsDon(a)||pickedDon.size!==a.don.count));
+     const needDon=!book&&needsDon(a);
      const el=btn('',()=>perform(a),'action'+(selected?' selected':'')+(needDon?' needDon':''));
      el.append(div('badge',icon(actionIcons[a.kind]||'move')),div('grow',describe(a)));
      if((!book&&!needDon)||selected)el.append(icon(selected?'check':'next'));
@@ -1017,6 +1855,7 @@ function refreshSelection(){
    choices.prepend(div('spacer','拖动进度条、输入步数或按左右方向键逐手查看。绿色对勾标出有记录的下一步选择。'));
  }
  choices.scrollTop=0;
+ quickActions(list);
 }
 function hint(a,show){
  document.querySelectorAll('.card').forEach(n=>{
@@ -1026,6 +1865,8 @@ function hint(a,show){
  });
 }
 function draw(v,move=null){
+ aiming=null;hideQuick();finishDrag();
+ showPage('boardPage');
  // Keep repeated actions close to the pointer. A new phase or turn starts
  // at the top; scrolling up in the log pauses automatic tail-following.
  const old=current,pane=$('choices'),log=$('events'),cards=$('cards');
@@ -1038,7 +1879,7 @@ function draw(v,move=null){
  // Discard card details when changing frames or audience.
  if($('inspect').open)$('inspect').close();
  $('inspectBody').replaceChildren();$('inspectTitle').textContent='';
- current=v;pickedDon.clear();if(!keepUnit)selection=null;
+ hideFace(); current=v;pickedDon.clear();if(!keepUnit)selection=null;
  $('timeline').hidden=!book;
  document.querySelector('main').classList.toggle('review',!!book);
  $('liveBtn').classList.toggle('active',!book);$('reviewBtn').classList.toggle('active',!!book);
@@ -1105,12 +1946,13 @@ function showBook(data,file,index=0){
  book=data;imported=file;eye=data.audience;
  const options=file?(eye==='judge'?Object.keys(audiences):[eye]):access();
  setOptions($('perspective'),options,eye);
- $('journalHint').textContent=(file?'导入 · ':'本局 · ')+(eye==='judge'?'含隐藏区':eye==='public'?'已脱敏':'含单方手牌');
+ $('journalHint').textContent=(file?'导入 · ':'本局 · ')+(eye==='judge'?'含隐藏区':eye==='public'?'已脱敏':'含单方私有信息');
  $('perspective').title=options.length===1?'脱敏档仅允许当前视角':options.length===2?'对局结束后可查看对手与裁判视角':'可切换公开、座位和裁判视角';
  seek(index);
 }
 function openReview(){
- if(book)return;
+ if(book)return showPage('boardPage');
+ if(!live)return $('file').click();
  run(async()=>showBook(await api('journal',{audience:'p0'}),false));
 }
 $('perspective').onchange=()=>{
@@ -1130,20 +1972,29 @@ $('progress').oninput=e=>seek(e.target.value);$('jump').onchange=e=>seek(e.targe
 $('jump').onkeydown=e=>{if(e.key==='Enter')seek(e.target.value)};
 $('next').onclick=()=>seek(step+1);$('prev').onclick=()=>seek(step-1);
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&(selection||pickedDon.size)&&!document.querySelector('dialog[open]')){selection=null;pickedDon.clear();refreshSelection();return}
+ if($('boardPage').hidden)return;
+ if(e.key==='Escape'&&(selection||pickedDon.size||dragging)&&!document.querySelector('dialog[open]')){cancelPick();return}
  if(!book||e.target.matches('input, select')||document.querySelector('dialog[open]'))return;
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
   e.preventDefault();seek(step+(e.key==='ArrowRight'?1:-1));
  }
 });
-function newMatch(){
- $('seed').value=randomSeed();$('newDialog').showModal();
+function showPage(page){
+ if(page!=='boardPage')hideQuick();
+ for(const id of ['newDialog','boardPage','workshop'])$(id).hidden=id!==page;
+ const review=page==='boardPage'&&!!book;
+ $('liveBtn').classList.toggle('active',!review&&page!=='workshop');
+ $('reviewBtn').classList.toggle('active',review);
+ $('deckBtn').classList.toggle('active',page==='workshop');
+ $('exportBtn').disabled=!live&&!imported;
+ scheduleAI();
 }
+function newMatch(){return run(deckWorkshop.setup)}
 $('newBtn').onclick=newMatch;
-$('startBtn').onclick=()=>{if($('seed').reportValidity()){$('newDialog').close();run(start)}};
+$('startBtn').onclick=()=>run(start);
 $('shuffle').onclick=()=>$('seed').value=randomSeed();
 $('reviewBtn').onclick=openReview;
-$('liveBtn').onclick=$('backBtn').onclick=()=>run(displayLive);
+$('liveBtn').onclick=$('backBtn').onclick=()=>run(live?displayLive:deckWorkshop.setup);
 function explainAudience(){
  const a=$('audience').value;
  $('audienceHelp').textContent=disclosure[a]+(imported?(book.audience==='judge'&&book.replay?' 导出时会根据所选视角重新生成记录。':' 导入档仅可按原信息范围保存。'):live?.actor!==-1?' 局中不开放对手或裁判视角。':'');
@@ -1170,8 +2021,11 @@ $('saveBtn').onclick=()=>{
 function verifyJournal(j){
  const cardIds=ids=>Array.isArray(ids)&&ids.length<=50&&ids.every(id=>typeof id==='string');
  const validDonIds=ids=>ids==null||Array.isArray(ids)&&ids.length<=10&&ids.every(n=>Number.isInteger(n)&&n>=1&&n<=20)&&new Set(ids).size===ids.length;
- const hasPrivate=s=>['hand','handCosts','handCounters','knownBottom','knownTop','search','inspectedLife'].some(k=>s[k]!=null)||(s.viewed!=null&&s.viewedPublic!==true);
+ const hasPrivate=s=>['startingDeck','hand','handCosts','handCounters','knownBottom','knownTop','search','inspectedLife'].some(k=>s[k]!=null)||(s.viewed!=null&&s.viewedPublic!==true);
+ const validStartingDeck=counts=>counts&&typeof counts==='object'&&!Array.isArray(counts)&&Object.keys(counts).length>0&&
+   Object.entries(counts).every(([id,n])=>id.length>0&&Number.isSafeInteger(n)&&n>0);
  const validSide=s=>s&&Array.isArray(s.board)&&s.board.length<=5&&s.leader&&typeof s.leader.id==='string'&&
+   (!Object.hasOwn(s,'startingDeck')||validStartingDeck(s.startingDeck))&&
    (s.publicTop==null||typeof s.publicTop==='string')&&
    cardIds(s.trash)&&[0,1].includes(s.seat)&&[s.activeDon,s.restedDon,s.totalDon,s.handCount,s.life,s.deckCount].every(Number.isInteger)&&
    (s.hand==null||cardIds(s.hand)&&s.hand.length===s.handCount)&&
@@ -1183,8 +2037,14 @@ function verifyJournal(j){
      s.don.every(t=>t.seat===s.seat&&Object.hasOwn(donZones,t.zone)&&Number.isInteger(t.position)));
  function hasUnknownCards(v){
    const known=new Set(v.events.map(e=>e.card));
+   if(viewer>=0&&v.me.startingDeck){
+     for(const id of Object.keys(v.me.startingDeck)){
+       if(!Object.hasOwn(v.cards||{},id))return true;
+       known.add(id);
+     }
+   }
    for(const side of [v.me,v.other]){
-     known.add(side.leader.id);known.add(side.stage?.id);known.add(side.viewed);known.add(side.inspectedLife?.id);
+     known.add(side.leader.id);known.add(side.stage?.id);known.add(side.publicTop);known.add(side.viewed);known.add(side.inspectedLife?.id);
      side.board.forEach(u=>known.add(u.id));
      side.knownLife?.forEach(l=>known.add(l.id));
      for(const pile of [side.trash,side.hand,side.search,side.knownTop,side.knownBottom,side.shownHand])pile?.forEach(id=>known.add(id));
@@ -1193,7 +2053,7 @@ function verifyJournal(j){
  }
  if(j?.schema!=='cardlab.journal.v1'||!['public','p0','p1','judge'].includes(j.audience)||
     !Array.isArray(j.frames)||!j.frames.length||j.frames.length>10000)throw new Error('复盘文件格式或版本不支持。');
- if(j.audience!=='judge'&&[j.replay,j.setup,j.seed,j.privateState,j.views].some(x=>x!=null))
+ if(j.audience!=='judge'&&[j.replay,j.setup,j.seed,j.privateState,j.views,j.startingDeck].some(x=>x!=null))
    throw new Error('脱敏档包含私密数据，已停止载入。');
  const viewer=j.audience==='p0'?0:j.audience==='p1'?1:-1;
  for(const f of j.frames){
@@ -1207,7 +2067,7 @@ function verifyJournal(j){
      throw new Error('复盘帧不完整或信息范围不符。');
    if(j.audience!=='judge'&&(
       v.seat!==viewer||v.me.seat!==Math.max(0,viewer)||v.me.seat===v.other.seat||
-      f.privateState!=null||f.views!=null||f.decision?.analysis!=null||hasPrivate(v.other)||
+      f.privateState!=null||f.views!=null||f.startingDeck!=null||v.startingDeck!=null||f.decision?.analysis!=null||hasPrivate(v.other)||
       viewer<0&&(hasPrivate(v.me)||f.decision!=null||[v.me,v.other].some(s=>s.knownLife?.some(l=>l.isPublic===false)))||
       [v.me,v.other].some(s=>s.draw!=null||s.deck!=null)||hasUnknownCards(v)||
       (viewer<0||v.actor!==viewer)&&v.actions.length||
@@ -1216,6 +2076,651 @@ function verifyJournal(j){
      throw new Error('复盘内容超出所标视角，已停止载入。');
  }
 }
+
+// Card definitions are immutable. Only IDs and quantities live in the editable draft.
+const deckWorkshop=(()=>{
+ const colorNames={Red:'红',Green:'绿',Blue:'蓝',Purple:'紫',Black:'黑',Yellow:'黄'};
+ const aliases={
+  luffy:'路飞 鲁夫',zoro:'索隆 佐罗',nami:'娜美',usopp:'乌索普',sanji:'山治',chopper:'乔巴',
+  robin:'罗宾',franky:'弗兰奇',brook:'布鲁克',jinbe:'甚平',portgasdace:'艾斯',shanks:'香克斯 红发',
+  newgate:'白胡子 纽盖特',teach:'黑胡子 蒂奇',sabo:'萨波',kaido:'凯多',yamato:'大和',
+  kid:'基德',trafalgarlaw:'特拉法尔加罗',crocodile:'克洛克达尔 老沙',mihawk:'鹰眼 米霍克',
+  sakazuki:'萨卡斯基 赤犬',charlottelinlin:'玲玲 大妈',buggy:'巴基',boahancock:'汉库克 女帝',
+  katakuri:'卡塔库栗',doflamingo:'多弗朗明哥 明哥',sugar:'砂糖',enel:'艾尼路',
+  strawhat:'草帽一伙',navy:'海军',eastblue:'东海',blocker:'阻挡',rush:'速攻'
+ };
+ const compact=s=>s.normalize('NFKC').toLowerCase().replace(/[\s·.．・\-_’']/g,'');
+ const byCost=(a,b)=>(a.cost??0)-(b.cost??0)||a.id.localeCompare(b.id);
+ const deckById=id=>decks.find(d=>d.id===id);
+ const pageSize=36;
+ let cards,pool,decks=[],defaultDecks=[],excluded=[],draft,original,seat='left',kind='leader',page=0,detailId;
+ const findIndex=new Map();
+ let counts=new Map(),base='',manualOpponent=false,modelSelection,foresight,candidateSelection,models=[];
+ const selectedSpecialist=()=>models.find(m=>m.id===$('opponent').value)?.specialist;
+ const leader=()=>cards[draft.leader];
+ const signature=()=>JSON.stringify([$('deckName').value.trim(),draft.leader,[...draft.cards].sort()]);
+ const dirty=()=>draft&&signature()!==base;
+ const mayReplace=()=>!dirty()||confirm('当前卡组有未保存的修改。放弃修改并继续吗？');
+ window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=true}});
+
+ function indexCards(data){
+  cards=publicCardIndex=data.cards;pool=Object.values(cards);excluded=data.excluded||[];
+  const costs=new Set();
+  for(const c of pool){
+   const names=[c.name,...c.aliases||[],...c.traits||[],c.keywords].join(' ');
+   const keys=compact(names);
+   const nicknames=Object.entries(aliases).filter(([s])=>keys.includes(s)).map(([,s])=>s);
+   findIndex.set(c.id,compact([c.id,names,types[c.kind],c.attribute,c.description,...nicknames].join(' ')));
+   if(c.kind!=='leader')costs.add(c.cost??0);
+  }
+  for(const [id,label] of Object.entries(colorNames))$('colorFilter').add(new Option(label+'色',id));
+  for(const cost of [...costs].sort((a,b)=>a-b))$('costFilter').add(new Option(cost+' 费',String(cost)));
+ }
+ async function load(){
+  let data;
+  try{data=await api(cards?'decks':'catalog')}
+  catch(e){throw new Error(e.message+' 如仍在使用旧牌桌，请在主界面重新打开「对战与复盘」。')}
+  if(!Array.isArray(data.defaultDecks))throw new Error('请在主界面重新打开「对战与复盘」启动新版牌桌。');
+  defaultDecks=data.defaultDecks;
+  modelSelection=data.modelSelection;
+  foresight=data.foresight;
+  candidateSelection=data.candidateSelection;
+  if(!cards)indexCards(data);
+  decks=data.decks;
+  const all=data.models||[];
+  // The server ranks completed runs by training number, newest first.
+  // Keep older checkpoints available to replays and training, off the menu.
+  const release=all.find(m=>m.verified&&isVerifiedSeries(m.id));
+  const trial=all.find(m=>m.candidate&&candidateRun(m.id));
+  const specialists=new Map();
+  for(const m of all){
+   const leader=m.specialist?.leader;
+   if(!leader)continue;
+   const previous=specialists.get(leader);
+   if(!previous||m.id.localeCompare(previous.id,'en',{numeric:true})>0)specialists.set(leader,m);
+  }
+  const fallback=release?[]:all.filter(m=>!m.verified&&!m.candidate&&!m.specialist);
+  const fallbackId=pattern=>fallback.map(m=>m.id).filter(id=>pattern.test(id)).sort().pop();
+  const suggested=release?.id||fallbackId(/^turn-\d{3}$/)||fallbackId(/^curriculum(?:-\d{3})?$/)||
+   ['first-paired','first'].find(id=>fallback.some(m=>m.id===id));
+  models=[release,trial,...specialists.values(),...fallback].filter(Boolean);
+  const selected=manualOpponent?$('opponent').value:suggested;
+  const options=models.map(m=>{
+   let name=m.name;
+   if(m===trial)name=name.replace(/^候选版/,'最新候选');
+   if(m.specialist)name=m.specialist.title;
+   if(m.id==='curriculum')name='斩杀与防守练习 · '+m.id;
+   return new Option(name,m.id);
+  });
+  $('opponent').replaceChildren(...options,new Option('随机出牌','random'));
+  $('opponent').value=selected==='random'||models.some(m=>m.id===selected)?selected:(suggested||'random');
+  opponentHint();
+  if(data.warnings?.length)msg(data.warnings.join('，'),true);
+ }
+ function opponentHint(){
+  const id=$('opponent').value;
+  const model=models.find(m=>m.id===id);
+  const release=models.find(m=>m.verified);
+  const trial=models.find(m=>m.candidate);
+  const shortcut=$('switchModel');
+  const t=model?.training||{},specialist=model?.specialist;
+  const target=(model?.candidate||specialist)?release:trial;
+  shortcut.hidden=!target||target===model;
+  shortcut.value=target?.id||'';
+  shortcut.textContent=target?.candidate?'试打最新候选 · '+candidateRun(target.id):'切回正式版 · '+(target?.id||'');
+  if(!trial&&!isVerifiedSeries(id)&&!specialist){
+   const turn=models.map(m=>m.id).filter(x=>/^turn-\d{3}(?:-preview)?$/.test(x)).sort().pop();
+   if(turn?.endsWith('-preview')&&turn!==id){
+    shortcut.hidden=false;shortcut.value=turn;shortcut.textContent='试打回合训练候选';
+   }
+  }
+  const facts=[],num=n=>n.toLocaleString('zh-CN');
+  let status='早期模型',hint='优先选择模型评分最高的操作。';
+  $('modelInfo').dataset.kind=model?.candidate?'candidate':model?.verified?'verified':'other';
+  if(model?.candidate||model?.verified){
+   status=model.candidate?'试打 · 未晋级':'当前正式版';
+   hint=({
+    '跨回合规划':'练习吃血、交反击和为下回合留牌之间的取舍。',
+    '多步推演':'练习把多步操作连起来比较，评估后续的手牌、生命和场面。',
+    '出手前推演':'训练中会在部分对局出手前比较多种走法。',
+    '基础自我对弈':'通过自我对弈和赛后复验学习出牌。'
+   })[t.focus]||'可以使用任意合法卡组。';
+   if(t.games)facts.push((t.source?'从 '+t.source+' 续练 ':'本轮 ')+num(t.games)+' 局');
+   if(t.resourceGames)facts.push('资源估值累计 '+num(t.resourceGames)+' 局');
+   if(t.planned&&t.planned<t.games)facts.push('其中 '+num(t.planned)+' 局启用出手前推演');
+   if(t.adaptive)facts.push('训练启用自适应推演');
+   if(t.matches&&t.parent)facts.push('换边对阵 '+t.parent+' 赢 '+num(t.wins)+' / '+num(t.matches)+' 场');
+  }else if(specialist){
+   status='领袖专项';
+   hint='仅限对应领袖。开局时读取最新进度，局中固定。';
+   facts.push('本轮 '+num(specialist.games)+' / '+num(specialist.target)+' 局');
+   if(specialist.inheritedGames){
+    facts.push('从专项 '+specialist.startModel.split('-').pop()+' 续练','专项累计 '+num(specialist.inheritedGames+specialist.games)+' 局');
+   }else if(specialist.startModel)facts.push('从正式版起练');
+   facts.push('正式对照 '+specialist.parent);
+  }else if(id==='random'){
+   status='随机出牌';hint='对手从合法操作中随机选择。';
+  }else if(id.startsWith('curriculum'))hint='练习斩杀和单次防守。';
+  else if(id.startsWith('turn-')){
+   status=id.endsWith('-preview')?'回合候选 · 未晋级':'回合练习';
+   hint='只针对整回合进攻与防守训练。';
+  }
+  if(!candidateSelection)facts.push('旧牌桌无法试打通用候选，请从主入口重新打开「对战与复盘」。');
+  if(id!=='random'&&modelSelection!=='argmax')hint='此牌桌仍在随机抽取模型建议。请在主界面重新打开「对战与复盘」。';
+  else if(id!=='random'&&foresight&&!facts.length)facts.push('对战时根据已展示的牌推演走法。');
+  $('modelStatus').textContent=status;
+  $('opponentHint').textContent=hint;
+  $('modelStats').textContent=facts.join('  ·  ');
+ }
+ $('opponent').onchange=()=>{manualOpponent=true;opponentHint();matchPreview()};
+ $('switchModel').onclick=()=>{
+  if(!$('switchModel').value)return;
+  $('opponent').value=$('switchModel').value;
+  $('opponent').onchange();
+  $('opponent').focus();
+ };
+ function tint(el,c){
+  const palette=(c?.colors||[]).map(name=>colors[name]);
+  el.style.setProperty('--tint',palette[0]||'#345061');
+  el.style.setProperty('--second',palette.at(-1)||'#345061');
+  return el;
+ }
+ function colorSpecs(c,labeled=false){
+  const line=span('','colorSpecs');
+  for(const k of c.colors){
+   const dot=make('i');dot.style.background=colors[k];dot.title=colorNames[k]+'色';line.append(dot);
+   if(labeled)line.append(span(colorNames[k]));
+  }
+  return line;
+ }
+ function options(select,id,editing=false){
+  select.replaceChildren();
+  if(editing)select.add(new Option('选择自建卡组或热门卡组…',''));
+  for(const preset of [false,true]){
+   const group=make('optgroup');group.label=preset?'OPlayTCG 热门卡组':'我的卡组';
+   for(const d of decks.filter(d=>d.preset===preset)){
+    const label=(d.valid?'':'[草稿] ')+d.name+(d.name.endsWith(d.leader)?'':' · '+d.leader);
+    const item=new Option(cardNames(label),d.id);
+    if(cards[d.leader])item.dataset.previewId=d.leader;
+    group.append(item);
+   }
+   if(group.childElementCount)select.append(group);
+  }
+  select.value=deckById(id)?id:'';
+ }
+ function typesCount(list){
+  const n={character:0,event:0,stage:0};
+  for(const id of list)if(cards[id])n[cards[id].kind]++;
+  return '人物 '+n.character+' · 事件 '+n.event+' · 舞台 '+n.stage;
+ }
+ function cardImage(c,small=false,lazy=false){
+  const image=make('img','builderArt');
+  image.alt='';
+  image.draggable=false;
+  image.loading=lazy?'lazy':'eager';
+  image.decoding='async';
+  image.onerror=()=>image.remove();
+  image.src='/cards/'+encodeURIComponent(c.id)+(small?'_small':'')+'.png';
+  return image;
+ }
+ function illustrate(frame,c,small=false,lazy=false){
+  const image=cardImage(c,small,lazy);
+  frame.classList.add('artFrame');
+  image.onload=()=>frame.classList.add('illustrated');
+  frame.prepend(image);
+  return frame;
+ }
+ function leadMark(c,preview=false){
+  const mark=btn('',()=>details(c,preview),'leadMark');
+  mark.title='查看领袖 '+cardNames(c.id)+' 的卡面';
+  mark.setAttribute('aria-label',mark.title);
+  mark.append(icon('king'),cardRef(c.id,false));
+  return illustrate(mark,c,!preview);
+ }
+ function deckSource(d){
+  if(!d.preset||typeof d.sourceUrl!=='string')return;
+  let url;
+  try{url=new URL(d.sourceUrl)}catch{return}
+  if(url.protocol!=='https:'||url.username||url.password||
+     !['https://oplaytcg.com','https://www.oplaytcg.com'].includes(url.origin))return;
+  const link=make('a','deckSource','查看 OPlayTCG 来源 ↗');
+  link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';
+  return link;
+ }
+ function matchPreview(){
+  const specialist=selectedSpecialist(),right=$('rightDeck');
+  const eligible=d=>d?.valid&&d.leader===specialist?.leader;
+  for(const option of right.options)option.disabled=!!specialist&&!eligible(deckById(option.value));
+  if(specialist&&!eligible(deckById(right.value)))right.value=decks.find(eligible)?.id||'';
+  $('swapDecks').disabled=!!specialist&&!eligible(deckById($('leftDeck').value));
+  let warning='';
+  for(const side of ['left','right']){
+   const d=deckById($(side+'Deck').value),c=cards?.[d?.leader];
+   if(!d||!c){
+    $(side+'Hero').replaceChildren();
+    warning=defaultDecks.length?'请选择双方卡组。':'暂无可对战的卡组，请新建卡组或完成草稿。';
+    continue;
+   }
+   const stats=make('p',d.valid?'':'invalid',d.valid?typesCount(d.cards):'草稿 · '+d.cards.length+' / 50 张');
+   const info=div('grow',colorSpecs(c,true),make('h3','',c.name||c.id),
+    make('p','','生命 '+c.life+' · 力量 '+c.power+' · 咚 '+(c.donDeckSize??10)),stats);
+   const source=deckSource(d);
+   if(source)info.append(source);
+   tint($(side+'Hero'),c).replaceChildren(leadMark(c,true),info);
+   if(!d.valid)warning='「'+d.name+'」还是草稿。'+(d.issues?.[0]||'请编辑构筑后再对战。');
+  }
+  if(specialist&&!right.value)warning='缺少「'+specialist.title+'」可用的对手卡组，请先完成构筑或切换对手策略。';
+  $('setupWarning').replaceChildren(cardText(warning));
+  $('setupWarning').hidden=!warning;
+  $('startBtn').disabled=!!warning;
+ }
+ async function setup(selectId,refresh=false){
+  if(!refresh)$('seed').value=randomSeed();
+  $('resumeBtn').hidden=!current;$('replaceHint').hidden=!live;
+  $('startBtn').disabled=true;
+  showPage('newDialog');
+  try{await load()}
+  catch(e){
+   for(const side of ['left','right']){
+    $(side+'Deck').replaceChildren(new Option('卡组载入失败',''));
+    $(side+'Hero').replaceChildren();
+   }
+   $('deckCount').textContent='';
+   $('setupWarning').hidden=false;$('setupWarning').replaceChildren(cardText(e.message));
+   return;
+  }
+  for(const [i,s] of ['left','right'].entries()){
+   const sel=$(s+'Deck');
+   const previous=deckById(sel.value);
+   const selected=previous?.valid?previous.id:defaultDecks[i];
+   options(sel,s===seat&&selectId?selectId:selected);
+  }
+  const preset=decks.filter(d=>d.preset).length;
+  $('deckCount').textContent=preset+' 份热门卡组 · '+(decks.length-preset)+' 份自建卡组';
+  matchPreview();
+ }
+ $('resumeBtn').onclick=()=>showPage('boardPage');
+ $('reloadDecks').onclick=()=>run(()=>setup(undefined,true));
+ $('leftDeck').onchange=$('rightDeck').onchange=matchPreview;
+ $('swapDecks').onclick=()=>{
+  const l=$('leftDeck'),r=$('rightDeck');[l.value,r.value]=[r.value,l.value];matchPreview();
+ };
+
+ function cardIssue(c){
+  const lead=leader();
+  if(!lead)return '需选领袖';
+  if(!c.colors.every(color=>lead.colors.includes(color)))return '颜色不符';
+  if(lead.maxDeckCost!=null&&c.cost>lead.maxDeckCost)return '超过限费';
+  if(c.kind==='event'&&lead.maxDeckEventCost!=null&&c.cost>lead.maxDeckEventCost)return '事件超费';
+  if(lead.deckTrait&&!c.traits?.includes(lead.deckTrait))return '特征不符';
+  return '';
+ }
+ function restriction(c){
+  const notes=[c.colors.map(k=>colorNames[k]).join('、')+'色'];
+  if(c.maxDeckCost!=null)notes.push('费用 ≤ '+c.maxDeckCost);
+  if(c.maxDeckEventCost!=null)notes.push('事件费用 ≤ '+c.maxDeckEventCost);
+  if(c.deckTrait)notes.push('特征 '+c.deckTrait);
+  return notes.join(' · ');
+ }
+ function saveStatus(){
+  const saved=original&&!original.preset;
+  $('saveState').textContent=dirty()?'有未保存的修改':saved?(original.valid?'已保存':'已保存为草稿'):original?'预设模板 · 保存时新建副本':'未保存';
+  $('removeDeck').disabled=!saved;
+  $('saveDeck').disabled=$('copyDeck').disabled=$('exportDeck').disabled=!leader();
+ }
+ function pairedId(id,suffix=''){
+  // These rows already have a dedicated adjacent card-name heading.
+  const label=span('','mono');
+  label.append(cardRef(id,false),suffix);
+  return label;
+ }
+ function roster(){
+  const c=leader(),total=draft.cards.length,slot=tint($('leaderSlot'),c);
+  const choose=btn(c?'更换':'选择领袖',()=>resetFilters('leader'));
+  if(c){
+   const name=btn('',()=>details(c),'ghost leaderSlotText grow');
+   name.append(make('strong','',c.name||c.id),pairedId(c.id,' · 生命 '+c.life+' · 咚 '+(c.donDeckSize??10)));
+   name.title=c.name+' · '+restriction(c);
+   slot.replaceChildren(leadMark(c),name,choose);
+  }else slot.replaceChildren(span('选择一张领袖开始构筑','grow'),choose);
+  counts=new Map();
+  for(const id of draft.cards)counts.set(id,(counts.get(id)||0)+1);
+  const rows=[],issues=[];
+  for(const card of [...counts.keys()].map(id=>cards[id]).sort(byCost)){
+   const count=counts.get(card.id);
+   const issue=count>(card.copyLimit??4)?'超同号上限':cardIssue(card);
+   if(issue)issues.push(card.id+' '+issue);
+   const title=btn('',()=>details(card),'ghost entryTitle grow');
+   title.title=card.id+' '+card.name;
+   const thumb=span('','lineArt');thumb.append(icon('deck'));
+   title.append(illustrate(thumb,card,true,true),make('strong','',card.name||card.id),pairedId(card.id,' · '+(issue||card.cost+'费 '+types[card.kind])));
+   const row=tint(div('deckLine'+(issue?' invalid':''),title,quantity(card)),card);
+   row.dataset.id=card.id;
+   rows.push(row);
+  }
+  if(!rows.length)rows.push(div('emptyPool',c?'在左侧点 ＋ 加入主牌。':'从左侧选择领袖后，自动筛出符合构筑条件的主牌。'));
+  $('rosterCards').replaceChildren(...rows);
+  $('deckSize').textContent='主牌 '+total+' / 50';
+  $('deckTypes').textContent=typesCount(draft.cards);
+  $('deckMeter').style.width=(2*total)+'%';
+  const ready=!!c&&total===50&&!issues.length;
+  const hint=$('deckHint');
+  hint.className=issues.length?'invalid':ready?'good':'';
+  hint.replaceChildren(cardText(!c?'主牌 50 张 · 同号通常最多 4 张':issues.length?issues[0]+(issues.length>1?' 等 '+issues.length+' 项':''):
+   ready?'构筑完成，可用于对战':'还差 '+(50-total)+' 张 · '+restriction(c)));
+  hint.title=issues.length?cardNames(issues.join('\n')):hint.textContent;
+  $('saveDeck').textContent=c&&!ready?'保存草稿':'保存卡组';
+  $('playDeck').disabled=!ready;
+  $('playDeck').title=!ready?'卡组通过检查后即可使用':seat==='right'?'设为对手卡组':'设为我的卡组';
+  $('clearMain').disabled=!total;
+  saveStatus();
+ }
+ function addProblem(c){
+  if((counts.get(c.id)||0)>=(c.copyLimit??4))return '同号已满';
+  if(draft.cards.length>=50)return '主牌已满';
+  return cardIssue(c);
+ }
+ function quantity(c,limit=false){
+  const count=counts.get(c.id)||0;
+  const less=btn('−',()=>change(c,-1)),more=btn('＋',()=>change(c,1),'more');
+  less.disabled=!count;more.disabled=!!addProblem(c);
+  less.title='移除一张 '+cardNames(c.id);more.title=addProblem(c)||'加入一张 '+cardNames(c.id);
+  less.setAttribute('aria-label',less.title);more.setAttribute('aria-label','加入一张 '+cardNames(c.id));
+  return div('quantity',less,make('output','',limit?count+'/'+(c.copyLimit??4):count),more);
+ }
+ function controls(c,inDetails=false){
+  if(c.kind==='leader'){
+   const selected=draft.leader===c.id;
+   const button=btn(selected?'当前领袖':'选为领袖',()=>{
+    if($('cardDetails').open)$('cardDetails').close();
+    draft.leader=c.id;
+    roster();resetFilters('main');
+   });
+   button.disabled=selected;
+   return div('tileControls',button);
+  }
+  const reason=cardIssue(c);
+  const label=span(reason||(inDetails?'投入张数':c.id),reason?'muted invalid':'muted mono');
+  label.title=cardNames(c.id)+' · '+(addProblem(c)||'同号最多 '+(c.copyLimit??4)+' 张');
+  return div('tileControls',label,quantity(c,true));
+ }
+ function change(c,delta){
+  if(delta===1){
+   if(addProblem(c))return;
+   draft.cards.push(c.id);
+  }else{
+   const i=draft.cards.lastIndexOf(c.id);
+   if(i<0)return;
+   draft.cards.splice(i,1);
+  }
+  refreshCounts();
+ }
+ function refreshCounts(){
+  roster();
+  for(const tile of $('tiles').querySelectorAll('.browseTile')){
+   const c=cards[tile.dataset.id];
+   tile.classList.toggle('owned',counts.has(c.id)||draft.leader===c.id);
+   tile.querySelector('.tileControls').replaceWith(controls(c));
+  }
+  if($('cardDetails').open)$('cardDetailsBody').querySelector('.tileControls')?.replaceWith(controls(cards[detailId],true));
+ }
+ function details(c,preview=false){
+  detailId=c.id;
+  const stats=[types[c.kind]];
+  if(c.kind==='leader')stats.push('生命 '+c.life,'咚 '+(c.donDeckSize??10));
+  else stats.push('费用 '+c.cost);
+  if(c.kind==='character'||c.kind==='leader')stats.push('力量 '+c.power);
+  if(c.kind==='character')stats.push('反击 '+c.counter);
+  if(c.attribute)stats.push(c.attribute);
+  const body=div('cardFacts grow'),image=cardImage(c);
+  image.alt=cardNames(c.id)+' 卡面';
+  image.className='cardPreview';
+  body.replaceChildren(div('between',colorSpecs(c,true),pairedId(c.id)),make('h3','',c.name||c.id),make('p','',stats.join(' · ')));
+  if(c.traits?.length)body.append(make('p','','特征 · '+c.traits.join(' / ')));
+  if(c.kind==='leader')body.append(make('p','','构筑 · '+restriction(c)));
+  body.append(make('p','rulesText',c.description||'无效果'));
+  if(!preview)body.append(controls(c,true));
+  $('cardDetailsBody').replaceChildren(image,body);
+  if(!$('cardDetails').open)$('cardDetails').showModal();
+ }
+ function tile(c){
+  const lead=c.kind==='leader';
+  const title=btn('',()=>details(c),'tileText');
+  title.title='查看 '+c.id+' '+c.name+' 的详情';
+  title.setAttribute('aria-label',title.title);
+  const attrs=div('flex',span(lead?'♥ '+c.life:c.cost,lead?'':'fee'),span(types[c.kind]));
+  const stats=div('flex');
+  if(c.kind==='character'||lead)stats.append(span(c.power));
+  if(c.counter)stats.append(span('+'+c.counter,'guard'));
+  title.append(div('between',colorSpecs(c),pairedId(c.id)),make('h3','',c.name||c.id),
+   div('facts between',attrs,stats),span(c.description||'无效果','summary'));
+  const el=tint(div('browseTile',illustrate(title,c,false,true),controls(c)),c);
+  el.dataset.id=c.id;
+  el.classList.toggle('owned',counts.has(c.id)||draft.leader===c.id);
+  return el;
+ }
+ function browse(next=0){
+  const terms=$('findCard').value.trim().split(/\s+/).map(compact).filter(Boolean);
+  const color=$('colorFilter').value,cost=$('costFilter').value,sort=$('sortCards').value;
+  const leaders=kind==='leader';
+  $('eligibleLabel').hidden=leaders||!leader();
+  $('costFilter').disabled=leaders;
+  for(const b of $('kindFilter').children)b.setAttribute('aria-pressed',kind===b.dataset.kind);
+  const matches=pool.filter(c=>(kind==='main'?c.kind!=='leader':c.kind===kind)&&
+   (!color||c.colors.includes(color))&&(leaders||!cost||c.cost===Number(cost))&&
+   (leaders||!leader()||!$('eligible').checked||!cardIssue(c))&&terms.every(t=>findIndex.get(c.id).includes(t)));
+  if(sort==='cost')matches.sort(byCost);
+  if(sort==='counter'||sort==='power')matches.sort((a,b)=>b[sort]-a[sort]||byCost(a,b));
+  const pages=Math.ceil(matches.length/pageSize);
+  page=Math.max(0,Math.min(next,pages-1));
+  $('pageBack').disabled=page<=0;$('pageNext').disabled=page+1>=pages;
+  $('pageNumber').textContent=(pages?page+1:0)+' / '+pages;
+  $('poolCount').textContent=matches.length+' 张'+(types[kind]||'主牌')+' · 点卡面查看详情';
+  const tiles=matches.slice(page*pageSize,(page+1)*pageSize).map(tile);
+  if(!tiles.length)tiles.push(div('emptyPool','没有符合条件的卡牌。',btn('重置筛选',()=>resetFilters(kind))));
+  $('tiles').replaceChildren(...tiles);
+  $('tiles').scrollTop=0;
+ }
+ function resetFilters(type){
+  kind=type;
+  for(const id of ['findCard','colorFilter','costFilter'])$(id).value='';
+  $('eligible').checked=true;$('sortCards').value='cost';browse();
+ }
+ $('findCard').oninput=()=>browse();
+ for(const id of ['colorFilter','costFilter','eligible','sortCards'])$(id).onchange=()=>browse();
+ for(const b of $('kindFilter').children)b.onclick=()=>{kind=b.dataset.kind;browse()};
+ $('clearFilters').onclick=()=>resetFilters(kind==='leader'?'leader':'main');
+ $('pageBack').onclick=()=>browse(page-1);
+ $('pageNext').onclick=()=>browse(page+1);
+
+ function uniqueName(preferred){
+  const clean=preferred.trim().slice(0,48)||'新卡组';
+  let candidate=clean;
+  for(let i=2;decks.some(d=>!d.preset&&d.name.toLowerCase()===candidate.toLowerCase());i++){
+   const suffix=' '+i;
+   candidate=clean.slice(0,48-suffix.length)+suffix;
+  }
+  return candidate;
+ }
+ function edit(source,importedList=false){
+  original=importedList?null:source;
+  draft={leader:source?.leader||'',cards:source?.cards.slice()||[]};
+  $('deckName').value=source?.preset?uniqueName(source.name+' 副本'):source?.name||'';
+  options($('deckList'),original?.id,true);
+  base=importedList?'':signature();
+  $('rosterCards').scrollTop=0;
+  roster();resetFilters(leader()?'main':'leader');
+ }
+ async function openEditor(id,side){
+  if(id!==undefined&&!mayReplace())return;
+  await load();
+  if(id&&!deckById(id))throw new Error('这份卡组已不存在，请刷新卡组列表。');
+  if(side)seat=side;
+  showPage('workshop');
+  if(id!==undefined)edit(deckById(id));
+  else if(!draft)edit(deckById($('leftDeck').value)||deckById(defaultDecks[0]));
+  else options($('deckList'),original?.id,true);
+  $('returnMatch').replaceChildren(icon('prev'),current?'返回牌桌':'返回选组');
+ }
+ $('deckBtn').onclick=()=>run(()=>openEditor());
+ $('buildNew').onclick=()=>run(()=>openEditor('','left'));
+ $('editLeft').onclick=()=>run(()=>openEditor($('leftDeck').value,'left'));
+ $('editRight').onclick=()=>run(()=>openEditor($('rightDeck').value,'right'));
+ $('returnMatch').onclick=()=>current?showPage('boardPage'):run(setup);
+ $('deckName').oninput=saveStatus;
+ $('deckList').onchange=()=>{
+  if(mayReplace())edit(deckById($('deckList').value));
+  else $('deckList').value=original?.id||'';
+ };
+ $('blankDeck').onclick=()=>{if(mayReplace()){seat='left';edit()}};
+ $('clearMain').onclick=()=>{
+  if(confirm('移除当前卡组的全部主牌？领袖会保留。')){draft.cards=[];refreshCounts()}
+ };
+ function deckStats(body){
+  const costs=Array(11).fill(0);
+  let low=0,high=0;
+  for(const id of draft.cards){
+   const c=cards[id];
+   costs[Math.min(10,c.cost)]++;
+   if(c.kind==='character'){
+    if(c.counter===1000)low++;
+    if(c.counter===2000)high++;
+   }
+  }
+  const curve=div('costCurve');
+  const peak=Math.max(1,...costs);
+  costs.forEach((count,i)=>{
+   const bar=make('i'),cost=i===10?'10+':i;
+   bar.style.height=Math.round(60*count/peak)+'px';
+   const column=div(count?'':'empty',span(count),bar,span(cost,'muted'));
+   column.title=cost+' 费 · '+count+' 张';
+   curve.append(column);
+  });
+  body.append(make('h3','','费用分布 · '+draft.cards.length+' 张主牌'),curve,
+    make('p','','人物反击值 · 1000 有 '+low+' 张，2000 有 '+high+' 张。'));
+ }
+ $('checkDeck').onclick=()=>run(async()=>{
+  const result=leader()?await api('checkDeck',draft):{valid:false,issues:['请先选择一张领袖。']};
+  const body=$('checkResultBody');
+  body.replaceChildren(make('p','',result.valid?'构筑合法，可以开局。':'以下问题需在开局前修正，已选领袖的卡组可保存为草稿。'));
+  for(const issue of result.issues)body.append(make('p','',issue));
+  if(leader())body.append(make('p','','领袖要求 · '+restriction(leader())));
+  if(draft.cards.length)deckStats(body);
+  $('checkResult').showModal();
+ });
+ async function save(copyName){
+  const name=(copyName??$('deckName').value).trim();
+  if(!name){$('deckName').focus();throw new Error('请填写卡组名称。')}
+  const overwrite=copyName===undefined&&original&&!original.preset;
+  const fields={name,...draft};
+  if(overwrite)fields.id=original.id;
+  const {deck}=await api('saveDeck',fields);
+  decks=decks.filter(d=>d.id!==deck.id);
+  decks.unshift(deck);
+  original=deck;
+  $('deckName').value=deck.name;
+  base=signature();
+  options($('deckList'),deck.id,true);
+  saveStatus();
+  msg((deck.valid?'已保存卡组「':'已保存草稿「')+deck.name+'」。');
+  return deck;
+ }
+ $('saveDeck').onclick=()=>run(()=>save());
+ $('copyDeck').onclick=()=>{
+  const prefix=$('deckName').value.trim()||'新卡组';
+  $('copyName').value=uniqueName(original?.preset?prefix:prefix.slice(0,45)+' 副本');
+  $('copyDialog').showModal();$('copyName').select();
+ };
+ $('copyForm').onsubmit=e=>{
+  e.preventDefault();
+  const name=$('copyName').value.trim();
+  if(!name)return $('copyName').focus();
+  $('copyDialog').close();run(()=>save(name));
+ };
+ $('removeDeck').onclick=()=>run(async()=>{
+  if(!original||original.preset||!confirm('永久删除卡组「'+original.name+'」？'+(dirty()?'未保存的修改也会丢失。':'')))return;
+  await api('deleteDeck',{id:original.id});
+  decks=decks.filter(d=>d.id!==original.id);
+  edit();msg('已删除卡组。');
+ });
+ $('playDeck').onclick=()=>run(async()=>{
+  const d=original&&!dirty()?original:await save();
+  if(d.valid)await setup(d.id);
+  else msg(d.issues[0]||'请先检查卡组。',true);
+ });
+
+ // SIM deck text is one quantity and one card ID per line. Never truncate an import.
+ let filename='';
+ function transfer(read){
+  filename='';
+  $('transferTitle').textContent=read?'导入卡组':'导出卡组';
+  $('importActions').hidden=!read;$('exportActions').hidden=read;
+  $('transferHint').textContent='';
+  const field=$('deckText');
+  field.readOnly=!read;
+  field.value=read?'':['1x'+draft.leader,...[...counts].map(([id,n])=>n+'x'+id)].join('\n');
+  $('transferDeck').showModal();
+  field.focus();
+  if(!read)field.select();
+ }
+ function parseDeck(raw){
+  const list={leader:'',cards:[]};
+  const lines=raw.split(/\r\n|\r|\n/);
+  for(const [i,line] of lines.entries()){
+   const value=line.trim();
+   if(!value||value.startsWith('#')||value.startsWith('//'))continue;
+   const m=/^(\d+)\s*[x×]\s*([A-Za-z0-9-]+)$/i.exec(value);
+   const error='第 '+(i+1)+' 行 · ';
+   if(!m||Number(m[1])<1)throw new Error(error+'请使用 4xST01-002 这样的格式。');
+   const id=m[2].toUpperCase(),n=Number(m[1]),c=cards[id];
+   if(excluded.includes(id))throw new Error(error+id+' 为已排除的彩蛋卡。');
+   if(!c)throw new Error(error+'找不到卡号 '+id.slice(0,32)+'。');
+   if(c.kind==='leader'){
+    if(list.leader||n!==1)throw new Error(error+'只能有 1 张领袖。');
+    list.leader=id;
+   }else{
+    if(list.cards.length+n>50)throw new Error(error+'主牌超过 50 张。');
+    list.cards.push(...Array(n).fill(id));
+   }
+  }
+  if(!list.leader)throw new Error('请添加 1 张领袖，例如 1xST01-001。');
+  return list;
+ }
+ $('importDeck').onclick=()=>transfer(true);
+ $('exportDeck').onclick=()=>transfer(false);
+ $('readDeck').onclick=()=>$('deckFile').click();
+ $('deckFile').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  try{
+   $('deckText').value='';filename='';
+   if(file.size>65536)throw new Error('请选择小于 64 KiB 的卡组文本。');
+   $('deckText').value=await file.text();
+   filename=file.name.replace(/\.(deck|txt)$/i,'');
+   $('transferHint').textContent='';
+  }catch(e){$('transferHint').replaceChildren(cardText(e.message))}
+ };
+ $('parseDeck').onclick=()=>{
+  try{
+   const list=parseDeck($('deckText').value);
+   if(!mayReplace())return;
+   const name=uniqueName(filename||'导入 '+list.leader);
+   $('transferDeck').close();edit({...list,name},true);
+   msg('已导入 '+list.cards.length+' 张主牌，请确认后保存。');
+  }catch(e){$('transferHint').replaceChildren(cardText(e.message))}
+ };
+ $('copyText').onclick=async()=>{
+  const field=$('deckText');field.select();
+  try{await navigator.clipboard.writeText(field.value);$('transferHint').textContent='已复制到剪贴板。'}
+  catch{$('transferHint').textContent='已选中文本，请按 Ctrl+C 复制。'}
+ };
+ $('downloadDeck').onclick=()=>{
+  const blob=new Blob([$('deckText').value+'\n'],{type:'text/plain;charset=utf-8'});
+  const url=URL.createObjectURL(blob),a=make('a');
+  a.download=($('deckName').value.trim()||draft.leader).replace(/[\\/:*?"<>|]/g,'_')+'.deck';
+  a.href=url;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ };
+ return {setup,loadCatalog:async()=>indexCards(await api('catalog'))};
+})();
 $('importBtn').onclick=()=>$('file').click();
 $('file').onchange=e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -1232,7 +2737,7 @@ $('file').onchange=e=>{
 };
 run(async()=>{
  try{await displayLive()}
- catch(e){if(e.code!=='gameNotFound')throw e;$('seed').value=randomSeed();await start()}
+ catch(e){if(e.code!=='gameNotFound')throw e;await deckWorkshop.setup()}
 });
 </script>
 </body>

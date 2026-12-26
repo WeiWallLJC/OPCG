@@ -5,19 +5,34 @@ import uuid
 from datetime import datetime, timezone
 
 from cardlab import ROOT, Client, rollout
-from example import SAMPLES, random_policy
+from deckstore import DeckStore
+from example import playable, random_policy
+
+
+def select_pair():
+    with Client() as c:
+        store = DeckStore()
+        decks = playable(c, store)
+        if not decks:
+            raise ValueError("暂无可对战的套牌，请先在构筑界面保存完整套牌")
+        options = {str(n): key for n, key in enumerate(decks, 1)}
+        for n, key in options.items():
+            print(f"{n}. {decks[key]}")
+
+        def choose(side, default):
+            while True:
+                number = input(f"选择{side}卡组，回车默认 {default}。").strip() or str(default)
+                if number in options:
+                    return options[number]
+                print("请使用上方编号。")
+
+        left, right = choose("左侧", 1), choose("右侧", min(2, len(decks)))
+        print(decks[left], "对阵", decks[right])
+        return left + ":" + right, store.setup(c, left, right)
 
 
 def main():
-    options = {str(n): sample for n, sample in enumerate(SAMPLES, 1)}
-    for n, sample in options.items():
-        print(f"{n}. {SAMPLES[sample]}")
-    while True:
-        number = input("选择卡组，回车默认 1。").strip() or "1"
-        if number in options:
-            sample = options[number]
-            break
-        print("请使用上方编号。")
+    sample, setup = select_pair()
     n = int(input("输入对局数，回车默认 4 局。只生成随机动作测试档，不训练模型。") or "4")
     if n <= 0:
         return
@@ -28,7 +43,7 @@ def main():
     with Client() as c:
         for i in range(n):
             seed = secrets.randbelow(2**31)
-            state = c.new("table", seed=seed, first=i%2, sample=sample)
+            state = c.new("table", seed=seed, first=i%2, setup=setup)
             end, played = rollout(c, "table", state,
                                   (random_policy(secrets.randbits(64)), random_policy(secrets.randbits(64))))
             replay = c.replay("table")

@@ -53,8 +53,16 @@ public static class Rulebook
     {
         if(setup is not {Format:"standard",Decks.Length:2,Cards.Length:>0 and <=4096})
             throw new RuleException("setup","需要两副构筑和完整卡片定义，当前仅支持 standard 训练格式");
+        var index=ValidateCards(setup.Cards);
+        foreach(var d in setup.Decks)
+            foreach(var issue in DeckIssues(d,index))
+                throw new RuleException(issue.Code,issue.Message);
+    }
+
+    internal static Dictionary<string,Card> ValidateCards(IEnumerable<Card> cards)
+    {
         Dictionary<string,Card> index=new(StringComparer.Ordinal);
-        foreach(var c in setup.Cards)
+        foreach(var c in cards)
         {
             if(c is null || c.Id is not {Length:>0 and <=32} || !char.IsAsciiLetterUpper(c.Id[0]) ||
                 c.Id.Any(ch=>!char.IsAsciiLetterUpper(ch)&&!char.IsAsciiDigit(ch)&&ch!='-') || !index.TryAdd(c.Id,c))
@@ -114,21 +122,29 @@ public static class Rulebook
             Check(rules.GroupBy(a=>a.When).All(g=>g.Count()==1),"ambiguous_effect",c.Id+" 暂不支持同卡同一时机多段效果");
             Check(c.Kind!=CardKind.Event || rules.Any(a=>a.When is Timing.Counter or Timing.Main),"empty_event",c.Id);
         }
-        foreach(var d in setup.Decks)
-        {
-            if(d is not { Cards.Length:50 } || d.Leader==null || !index.TryGetValue(d.Leader,out var leader) || leader.Kind!=CardKind.Leader)
-                throw new RuleException("deck","须有一个领袖和 50 张主牌");
-            foreach(var g in d.Cards.GroupBy(id=>id))
-            {
-                if(g.Key==null || !index.TryGetValue(g.Key,out var c) || c.Kind==CardKind.Leader)
-                    throw new RuleException("unknown_card","未定义或不适用的主牌 "+g.Key);
-                Check(g.Count()<=(c.CopyLimit??4),"copies",c.Id+" 超过同名编号限制");
-                Check(c.Colors.All(leader.Colors.Contains),"deck_color",c.Id+" 与领袖颜色不符");
-                Check(!(c.Cost>leader.MaxDeckCost),"deck_cost",c.Id+" 超出领袖的组牌费用上限");
-                Check(c.Kind!=CardKind.Event || !(c.Cost>leader.MaxDeckEventCost),"deck_event_cost",c.Id+" 超出领袖的事件费用上限");
-                Check(leader.DeckTrait==null || c.Traits?.Contains(leader.DeckTrait)==true,
-                    "deck_trait",c.Id+" 不符合领袖要求的特征 "+leader.DeckTrait);
+        return index;
+    }
+
+    // Drafts need all diagnostics. Starting a game uses exactly the same rules.
+    internal static IEnumerable<(string Code,string Message)> DeckIssues(Deck? d,IReadOnlyDictionary<string,Card> index)
+    {
+        if(d?.Cards==null || d.Leader==null || !index.TryGetValue(d.Leader,out var leader) || leader.Kind!=CardKind.Leader){
+            yield return ("deck","请指定一张有效的领袖卡");
+            yield break;
+        }
+        if(d.Cards.Length!=50)yield return ("deck",$"主牌需要 50 张，目前为 {d.Cards.Length} 张");
+        foreach(var g in d.Cards.GroupBy(id=>id)){
+            if(g.Key==null || !index.TryGetValue(g.Key,out var c) || c.Kind==CardKind.Leader){
+                yield return ("unknown_card","无法加入主牌的卡号 "+g.Key);
+                continue;
             }
+            if(g.Count()>(c.CopyLimit??4))yield return ("copies",$"{c.Id} 最多可放 {c.CopyLimit??4} 张");
+            if(!c.Colors.All(leader.Colors.Contains))yield return ("deck_color",c.Id+" 与领袖颜色不符");
+            if(c.Cost>leader.MaxDeckCost)yield return ("deck_cost",c.Id+" 超出领袖的组牌费用上限");
+            if(c.Kind==CardKind.Event && c.Cost>leader.MaxDeckEventCost)
+                yield return ("deck_event_cost",c.Id+" 超出领袖的事件费用上限");
+            if(leader.DeckTrait!=null && c.Traits?.Contains(leader.DeckTrait)!=true)
+                yield return ("deck_trait",c.Id+" 不符合领袖要求的特征 "+leader.DeckTrait);
         }
     }
 }

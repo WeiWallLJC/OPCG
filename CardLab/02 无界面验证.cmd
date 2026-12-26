@@ -10,6 +10,8 @@ python -B -X utf8 python\selftest.py
 if errorlevel 1 goto fail
 python -B -X utf8 python\test_web.py
 if errorlevel 1 goto fail
+python -B -X utf8 python\test_decks.py
+if errorlevel 1 goto fail
 python -B -X utf8 python\test_training.py
 if errorlevel 1 goto fail
 dotnet bin\Release\net8.0\CardLab.dll bench 100 blue

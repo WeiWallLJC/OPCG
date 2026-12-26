@@ -7,16 +7,16 @@
 ```powershell
 dotnet bin/Release/net8.0/CardLab.dll coverage 卡效进度.tsv
 dotnet bin/Release/net8.0/CardLab.dll sample yamato
-dotnet bin/Release/net8.0/CardLab.dll decks inputs/decks/ace.deck inputs/decks/shanks.deck
+dotnet bin/Release/net8.0/CardLab.dll decks inputs/market/meta-op17-039.deck inputs/market/meta-op09-042.deck
 ```
 
 - 卡面要求二选一时，动作 `mode` 先选择效果分支，`amount` 从 1 开始。分支确定后再计算目标。随机弃牌由裁判使用局内随机状态抽取，不给任一座位选择手牌位置。弃置结果进入公开日志。
 - `audit-pool` 运行跨系列混合测试。只用于检测结算冲突和重放完整性，领袖颜色为测试临时扩展。不会输出训练样本。
-- `coverage [FILE.tsv]` 返回本地全卡表汇总和各原构筑的检查结果。指定文件名时还会写入或覆盖逐卡表。`plain` 计入 `ready`。每副构筑的 `total`、`implemented` 按不同卡号计，`missing` 列出未通过核对的编号。即使没有缺卡，仍需查看 `reason` 中的张数等问题。旧命令 `scan` 仅检查本地原始字段的可解析情况。
-- `sample NAME` 可选 `ace`、`shanks`、`newgate`、`baji`、`mihawk`、`luffy`、`yamato`、`rbace`、`sabo` 及预组 `st01` 至 `st09`。保留 `demo`、`blue`、`duel`、`reverse`。详见[对阵表](README.md#可选构筑)。`sabo` 临时补 2 张 OP04-016，直接读取原文件仍按 48 张主牌判定不足。
+- `coverage [FILE.tsv]` 返回本地全卡表汇总和inputs/market 中各套构筑的检查结果。指定文件名时还会写入或覆盖逐卡表。`plain` 计入 `ready`。每副构筑的 `total`、`implemented` 按不同卡号计，`missing` 列出未通过核对的编号。即使没有缺卡，仍需查看 `reason` 中的张数等问题。旧命令 `scan` 仅检查本地原始字段的可解析情况。
+- `sample NAME` 仅用于规则测试和历史兼容。网页和训练的 [可选构筑](README.md#可选构筑) 从 `inputs/market` 和 `user-decks` 读取。可使用 `python -B -X utf8 python/example.py --list-decks` 列出可用 ID。
 - `decks LEFT RIGHT [--experimental]` 按座位顺序读取两份 UTF-8 套牌文件。首个非空行写领袖，例如 `1xOP16-079`。其后每行按 `4xOP16-091` 格式写主牌，合计 50 张。标志仅额外放行自动转换待核对的候选。未实现卡、未知编号、缺少定义或构筑违规仍会拒绝。自定义 `setup` 只验证规则结构，训练端还应记录构筑及卡表来源、是否试用候选，并分开保存实验数据。
 
-在 `CardLab` 目录用 Python 组合两副原构筑并开局，可以直接读取命令输出。
+在 `CardLab` 目录用 Python 组合两副热门构筑并开局，可以直接读取命令输出。
 
 ```python
 import json
@@ -25,7 +25,7 @@ from python.cardlab import Client
 
 setup = json.loads(subprocess.check_output([
     "dotnet", "bin/Release/net8.0/CardLab.dll", "decks",
-    "inputs/decks/yamato.deck", "inputs/decks/luffy.deck",
+    "inputs/market/meta-op17-039.deck", "inputs/market/meta-op09-042.deck",
 ]))
 with Client() as host:
     host.validate(setup)
@@ -61,6 +61,184 @@ with Client() as host:
 | estimate | 在指定 seat 和 revision 对全部或 keys 子集做配对续局。samples 是每项样本数，seed 必须独立于对局。双方构筑明示需显式传 assumeDecks=open，未知构筑需传独立的 hypothesis。只允许二者之一 |
 | replay、load | replay 仅导出裁判复算输入。load 在新句柄重放完整档，并检查起点、每步合法性和校验值。恢复某一步用 load 后 undo 总步数减目标步数，再 fork |
 | journal | audience 为 public、p0、p1、judge。完整视角会扩大文件体积。网页对局进行中只有公开和玩家自己两种导出选项 |
+
+### 玩家能看到的初始构筑
+
+玩家观察中的 `me.startingDeck` 是开局主牌的卡号与张数字典，按卡号排序，常规对局合计 50 张。领袖单列，咚卡另计。游戏进行中的抽牌、检索、弃牌和洗牌不会改变这份字典。它不记录实际牌序，也不表示牌库剩余张数。完整玩家视角的 `cards` 包含这些卡的定义，精简模式仍传张数，可以按卡号查询规则。
+
+对侧 `other` 及公共视角均不传该字段。单方日志包含该玩家的起始构筑，分享前请确认可见范围。训练端按当前行动方取用信息，切换行动方也必须切换构筑。推演使用假设构筑时，分支玩家按假设的开局清单观察。历史缺少此字段的单方日志仍可查看。裁判档按原有协议保留完整开局配置。
+
+### 卡表和构筑检查
+
+以下请求不需要 `game`，也不创建对局。`deck`、`left` 和 `right` 都只传 `leader` 及 `cards`。领袖单列，主牌逐张写卡号，同卡有几张就重复几次。卡片定义由服务端从常规卡池读取。
+
+| 操作 | 约定 |
+|---|---|
+| `cardCatalog` | 无需其他参数。返回按卡号索引的 `cards` 和排除卡号数组 `excluded`。卡表含卡名、种类、颜色、特征、数值、构筑限制和效果说明 `description`。完整结算定义由 `deckSetup` 提供 |
+| `cardRules` | 传 `ids`，每批 1 到 128 个公开卡号。按输入顺序返回完整结算定义数组 `cards`。非法或排除卡号使整批失败。只查常规卡库，不提供任何对局的构筑与牌序 |
+| `deckCheck` | 传单副 `deck`。返回 `valid` 和中文问题数组 `issues`。可检查未完成的草稿，检查领袖、主牌张数、同卡上限、颜色和领袖构筑限制等。请求成功仍须检查 `valid` |
+| `deckSetup` | `left` 为座位 0，`right` 为座位 1。校验两副牌后直接返回含 `cards`、`decks`、`format` 的完整 `setup`，可传给 `new`。构筑非法、卡号被排除或不受支持时请求失败 |
+
+下面的草稿只有两张主牌，返回 `ok=true`、`result.valid=false` 和张数提示。
+
+```json
+{"op":"deckCheck","deck":{"leader":"OP16-001","cards":["OP13-016","OP13-016"]}}
+```
+
+### 玩家在操作前能读取的效果
+
+行动玩家和裁判的视图可带 `ruleFacts`，按 `actions[].key` 查找。旁观者和未行动的座位看不到这些信息。只为带相应能力的 `play`、`replace`、`activate`、`deploy`、`deployPermanent`、`counterEvent` 和 `trigger` 生成。模拟器在可见信息的副本中计入已明确的支付、替换和入场，再调用结算所用的条件与筛选函数。不会推进对局、抽取未知牌或选择后续分支。
+
+| 字段 | 含义和限制 |
+|---|---|
+| `gate` | 能力入口与可判定的首步条件。后续费用和条件仍需逐步检查 |
+| `matchingBoard`、`requiredBoard`、`missingBoard`、`selfBottom` | 登场后符合条件的人物数、要求数、缺口和自身回底条件。场满时先扣除被替换的人物 |
+| `payDon`、`returnDon`、`draw`、`discard` | 当前路径涉及的费用或数量，后续可选步骤未必会执行 |
+| `deployable`、`eligibleHand` | 在现有手牌中能通过筛选的候选数和动作前从 0 开始的手牌下标。未预言新抽到的卡，也未替玩家决定弃牌 |
+| `lockHandDeploy`、`deployLocked` | 前者指效果将限制后续登场，后者指到达该窗口时限制已经生效 |
+| `targets`、`eligibleTargets` | 首组可判断的场面对象数和当前可见的 UID。计数可能包含尚无 UID 的新登场单位。被选中后还可能有免疫或替代 |
+| `removeLife`、`lethal` | 已覆盖的非伤害移除生命效果及其能否直接取胜。例如把最后一张生命移走后对方仍存活 |
+| `optional`、`uncertain` | 路径中有可选操作，或存在未知信息和暂未覆盖的步骤。两者可以分别成立 |
+
+字段缺失代表没有给出判断，与数值 0 和布尔值 false 分开编码。效果数量受选项、累计费用、前次选中的对象、未知抽牌或对方响应影响时，只使用可以确定的部分。合法性仍以 `actions` 和实际结算为准。
+
+### 训练决策与采样分支
+
+**只在可信训练端调用。** `decision` 和 `act` 自动返回当前行动方的私有观察。行动权切换后，返回的可能是对手的手牌和选项。固定玩家视角请用 `observe`。导出同一玩家的 `nextObs` 时应按原座位重新观察。
+
+| 操作或选项 | 约定 |
+|---|---|
+| `decision` | 只传 `game` 即可。局中返回与 `observe` 指定当前 `actor` 相同的观察，含 `actions` 和 `cards`。不推进对局 |
+| `act` | 与 `step` 相同，传 `game`、`seat`、`revision`、`key`，可选 `donIds`、`analysis`。成功后推进一步，直接返回新局面的 `decision`。下一步仍可能由同一座位行动 |
+| `compact` | 仅为 `decision` 和 `act` 的布尔选项，默认 `false`。设为 `true` 时只省略 `cards`，其他字段和合法动作保持不变。可按当前视角发现的卡号在缓存中查表，不能据此补入未公开的对方构筑或暗牌 |
+| `sampledFork` | 传 `game`、新句柄 `to`、当前 `seat`、`revision` 和独立的采样 `seed`。按下述构筑条件生成独立分支，返回分支的 `status`，沿用原局序号。抽样范围见[估值边界](#估值边界) |
+| `playout` | 传采样分支的 `game` 和行动选择用的 `seed`。从分支副本按合法 `key` 均匀随机走到终局，默认选咚。只返回胜者座位 `winner` 和本次追加步数 `steps`，不推进分支。已终局时步数为 0，达到全局步数上限仍未结束时报 `limit`。真实对局和它的普通 `fork` 调用时报 `sampledOnly` |
+
+终局时 `decision` 和 `act` 都只返回 `actor=-1`、`revision`、`winner`、`turn`、`phase` 和 `reason`。`playout` 的一次随机胜负不能代表实战胜率。
+
+`sampledFork` 与 `estimate` 共用抽样规则。双方构筑已公开时传 `"assumeDecks":"open"`。对手构筑未知时可传 `hypothesis`，其值为按座位排列的完整 `setup`，可用己方构筑和独立推测的对方构筑经 `deckSetup` 生成。假设须保留己方构筑、双方领袖和可见卡片的定义及数量约束。
+
+仅 `sampledFork` 还支持 `rivalDeck`，值为行动者根据可见信息推测的对方 50 张主牌卡号数组，重复卡按实际张数重复。三种构筑来源必须且只能选一项。引擎按行动方的原构筑、双方领袖和标准卡库检验该假设，保留可见牌的位置，重新分配其余未知牌。假设与已知牌冲突、存在不支持的私密选牌或缺少标准卡定义时返回 `knowledge`。实战推演应放弃本次比较，禁止切换为真实构筑或完整状态分支。
+
+普通 `fork` 复制当前全部信息，包括暗牌。搜索真实对局时先用 `sampledFork`，随后可在采样分支内 `step`、`act`、`fork` 和 `undo`。采样分支及其后续分支均不能撤销到采样点之前（`range`），也不能导出 `replay` 或任一视角的 `journal`（`sampled`）。所有请求均可放入 `batch`，用完及时 `drop`。
+
+下面仅在采样分支选择保留起手，再随机走完一局。示例中的 `key` 来自首帧的 `actions`。最后读取原局，`revision` 仍为 0。
+
+```json
+{"op":"new","game":"live","sample":"ace","first":0,"seed":817}
+{"op":"decision","game":"live","compact":true}
+{"op":"sampledFork","game":"live","to":"probe","seat":0,"revision":0,"seed":5931,"assumeDecks":"open"}
+{"op":"act","game":"probe","seat":0,"revision":0,"key":"keep:-1:-1:-1:0","compact":true}
+{"op":"playout","game":"probe","seed":123}
+{"op":"drop","game":"probe"}
+{"op":"status","game":"live"}
+{"op":"drop","game":"live"}
+```
+
+### 专项训练局面和复盘
+
+以下接口仅供本地训练主机使用，不向浏览器直接开放。先用 `new` 创建合法对阵，`game` 只提供牌表、卡片定义和规则版本。采集不修改它，也不从它的实际暗牌、当前序号或过往操作继续。不能指定采样分支作为来源。
+
+```json
+{"op":"new","game":"pool","sample":"st01","first":0,"seed":875}
+{"op":"drillWindows","game":"pool","seed":1001,"first":1,"count":3,"salt":997,"samples":3}
+```
+
+`drillWindows` 按 `seed+i` 发牌，第 0 局由 `first` 先手，之后轮换。一次采集 `count` 局（1 到 32），每局按合法动作键均匀随机操作至终局，咚按默认编号支付。采样、推演与实际出牌分别使用独立随机流。改变评分用的 `salt` 和 `samples` 不会改变实际发生的对局。达到对局步数上限仍未结束会报错。训练与评测应按对局分开种子范围，同局各决策不能跨组。
+
+返回 `games` 和 `rows`。每局仅保留实际出现且至少两个合法操作的局面。按当前可见打点、生命和窗口分层随机抽取，允许缺题。
+
+| `task` | 筛选条件 | 每局上限 |
+| --- | --- | --- |
+| `lethal` | 主要阶段，对方领袖剩余 0 或 1 张生命，存在攻击领袖的合法选项。兼顾当前打点足够和仍需准备的场面，不保证能斩杀 | 4 |
+| `defense` | 防守方领袖受攻击，当前处在阻挡或反击窗口。优先抽取 0 或 1 张生命的局面，不够再从其他生命值中补充。包含已经守住和单张反击不足等局面 | 6 |
+
+单行的 `view` 是当前行动者的 `decision(compact=true)`，`history` 最多含此前 16 条已交付且该行动者可见的事件。当前步的事件已在 `view.events` 里。策略仅接收这两部分及可见卡号的静态定义。定位字段 `seed`、`first`、`revision`，专项名称，推演用的 `scoreSeed` 和整个 `score` 均不送入网络。
+
+每个局面在公开构筑假设下独立采样 `samples`（1 到 16）组未知牌。各候选在同一批假设局面中分别推演，`score` 数组按 `view.actions` 原始顺序对齐。斩杀检查能否在本回合获胜，防守检查能否避免这一击的伤害，防守同档结果还比较资源消耗。搜索深度和每个候选的节点预算分别见 `depth` 与 `budget`。`wins` 是已证成功的世界数，`unknown` 是未判定的世界数，`success` 是 `wins/samples`。`values` 和 `upper` 为各世界评分上下界的平均值。预算内未能确认成功不能视为操作已被证明错误。上述字段是有界推演的训练信号，不能当作真实玩家胜率。
+
+对抗搜索把同一个采样世界固定到分支结束。每个根动作最多继续推演 24 步，含根动作。每个世界每个根动作的推进预算为斩杀 48 次、防守 80 次。两个任务都按动作键执行，咚按引擎默认顺序支付。不同世界中取胜的后续走法可能不同，因此已证成功只对指定的假设世界成立。
+
+防守以领袖是否避免本次伤害为目标，计入阻挡和伤害代替。资源只用于比较同档结果。每个成功世界计 `samples+1` 分，每个世界另计 `1/(1+消耗)` 分，合计除以 `samples*(samples+2)`。单步消耗按支付的反击牌数与手牌净减少量中较大者，加上动作费用的五分之一和反击动作所标数值的四千分之一，逐步累加。多一个成功世界的收益始终超过全部资源差异。这个目标没有评估后续回合是否更适合接血。
+
+另有一项独立的斩杀对照。每个世界在所有首步上使用相同的两组续局随机数，首步之后双方都均匀随机选合法动作，直到分出胜负或本回合结束。额外回合也算新回合。此随机流不会影响暗牌采样和对抗搜索的顺序。
+
+| `score` 字段 | 含义 |
+| --- | --- |
+| `rolloutTrials` | 每个根动作的总尝试数，斩杀为 `2*samples`，防守为 0 |
+| `rolloutWins[i]` | 动作 i 的续局中，本回合取胜的次数 |
+| `rolloutCuts[i]` | 达到 `rolloutLimit` 仍未完成的次数。上限为 128 步（含根动作）与本局剩余预算中的较小者 |
+
+续局完成数为 `rolloutTrials-rolloutCuts[i]`。只能用完成数作为比率的分母，若为 0 则无结果。截断不能计为败局。此对照描述随机应对下的表现，不能据此断言对手无法防住。
+
+复现某一行时，使用原对阵和该行的 `seed`、`first`、`revision`。下面以开局时的第 0 步为例。
+
+```json
+{"op":"drillReplay","game":"pool","seed":1001,"first":1,"revision":0}
+{"op":"drillReplay","game":"pool","seed":1001,"first":1,"revision":0,"to":"exercise"}
+{"op":"drop","game":"exercise"}
+{"op":"drop","game":"pool"}
+```
+
+省略 `to` 会直接返回截至该步的裁判复算记录，含私密信息，可导入复盘。指定 `to` 时创建此位置的独立句柄，返回 `view` 和按座位排列的 `histories`，后者含两人的私有历史。每个行动者只能读取自己的那一项。指定的序号超过实际终局时报 `range`。
+
+## 回合规划训练
+
+`turnWindows` 沿用 `drillWindows` 的发牌、先手、抽取轨迹、可见历史和复盘方式。两个接口的 `score` 参数都默认为 `true`。设成 `false` 时跳过评分，返回完全相同的原始局面，省去 `score` 和 `scoreSeed`。盲测可用此选项，每次仍需传入 `salt` 和 `samples`。
+
+```json
+{"op":"new","game":"turns","sample":"st01","first":0,"seed":875}
+{"op":"turnWindows","game":"turns","seed":4001,"first":0,"count":4,"salt":113,"samples":4}
+{"op":"turnWindows","game":"turns","seed":5001,"first":0,"count":4,"salt":117,"samples":1,"score":false}
+{"op":"drop","game":"turns"}
+```
+
+每项每局最多抽 3 个至少有两种选项的决策，按被攻击方生命为 1、2、3 张及以上分别抽取。缺少某档时从其他档补充，优先保留多个攻击者与较低生命的局面。按公开信息挑选，后续效果或攻击费用仍可能改变可攻击次数。
+
+| `task` | 抽取条件 |
+| --- | --- |
+| `offense` | 主要阶段，对方有生命，至少有一个合法攻击领袖的选项，同时至少有两个可攻击领袖的单位或还有可用咚 |
+| `guard` | 阻挡或反击阶段，己方领袖有生命，正在受攻击，攻击力不低于当前防御力，且对方另有未横置、无禁止横置或攻击标记、本回合登场时带速攻关键词的潜在攻击者 |
+
+评分时假定构筑公开，按行动者视角重新抽取 `samples` 组暗牌。同组内各首步使用相同的暗牌和续局随机数。首步之后双方均匀随机选择合法动作，咚采用默认编号，打到终局或达到步数上限。每条分支最多 256 步，含首步，且不能超过本局剩余步数。无接血、反击、消耗或结束回合的额外奖惩。
+
+`score.trials` 为每项选择的尝试次数。数组 `score.wins` 和 `score.cuts` 按 `view.actions` 对齐，分别记录首步决策方最终获胜的次数和未能完成的次数。截断分支无法判断胜负。随机续局估计可能有较大波动，不能代替换边实战结果。选项的分数和原始对局定位信息不属于策略输入。
+
+## 基础决策训练
+
+`basicsWindows` 使用与 `turnWindows` 相同的采样参数、暗牌重采样及 `drillReplay` 定位方式。可设 `score:false` 只收集未评分局面。每题至少有两个合法动作，不限制生命数量。分层后打乱抽取，同场同类可缺题。
+
+```json
+{"op":"new","game":"practice","sample":"ace","first":0,"seed":100}
+{"op":"basicsWindows","game":"practice","seed":405,"first":0,"count":2,"salt":4,"samples":1}
+{"op":"drop","game":"practice"}
+```
+
+| `task` | 抽取条件 | 每局上限 |
+| --- | --- | --- |
+| `main` | 主要阶段，优先分别抽到无法攻击、能攻击但无活动咚、能攻击且有活动咚的局面 | 3 |
+| `counter` | 领袖受攻击且可交普通反击，按已守住、普通反击总量仍不足、普通反击总量足够分层。可能另有事件或效果 | 3 |
+| `search` | 牌顶检索中可选择不拿或拿牌入手的普通检索 | 2 |
+| `ready` | 可选择不同重置咚张数 | 2 |
+| `target` | 横置或冻结时有至少两个不同单位可选 | 2 |
+
+`counter` 始终省略 `score` 和 `scoreSeed`。其余任务开启评分时按各首步的终局胜负给出 `score.trials`、`score.wins` 和 `score.cuts`，只供训练或事后分析。
+
+### 可见操作信息
+
+当前行动者和裁判的观察可含 `choiceFacts`，以合法动作的 `key` 为索引。不向另一座位或公开观察传输，不写入回放校验。同一动作可同时带有多项事实，例如拿走最后一张牌时同时返回入手张数和胜负。字段缺失表示没有提供判定，不能据此断言这步安全。
+
+| 字段 | 含义 |
+| --- | --- |
+| `emptyTargets:true` | 付费发动单步场上效果后，该效果的所有可选目标集合都为空。仅覆盖单一横置、冻结、横置并冻结、击倒，且没有模式选择或额外待结算反应 |
+| `handGain` | 普通牌顶检索当前选择直接加入手牌的张数，跳过为 0。不适用于改放生命、弃置、没拿牌后抽牌等分支 |
+| `donGain` | 当前重置咚选择的张数 |
+| `operation` | 当前目标选择为 `rest`（横置）或 `freeze`（下次刷新不重置） |
+| `terminalOutcome`、`terminalReason` | 提交本步后立即终局。结果相对当前行动者，赢为 1，输为 -1。包含零生命受伤（`damage`）、特殊阻挡（`blockWin`）、牌库耗尽（`deckOut`）及耗尽获胜（`deckOutWin`）。伤害尚可替代、牌库耗尽延后判负、回合交接还有未结算的效果时，均按裁判实际停下的位置处理。 |
+| `forcedOutcome`、`forcedReason` | 后续步骤已有确定结果，符号同上。用于放过阻挡或反击后所有可验证分支都会受致命伤害，以及打出卡牌后只剩强制抽牌或弃牌顶导致终局等情形。此时仍需正常提交后续动作。 |
+| `guardNow` | 零生命领袖即将被命中、没有伤害替代且反击费用已付时，给这个目标加本次战斗力量是否会使防御力严格超过攻击力。只看当前力量，后续单独抽牌的内容不参与计算。 |
+
+玩家和裁判仍可操作或复现所有合法选择。AI 在抽样、比较或选择前优先保留确定获胜的操作，否则在有其他走法时排除确定判负的操作。所有动作都输时保留原集合。防守证明只沿本方已知的支付、选目标、反击和结算继续，遇到暗抽、对手选择、无法证明的咚组合或计算预算耗尽就停止证明。每个起手选择最多检查 128 个后继动作，实际对局没有这个步数限制。
 
 ## 分步选择和隐藏信息
 

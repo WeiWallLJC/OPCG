@@ -10,31 +10,11 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from cardlab import Client, Json, Policy, rollout
+from deckstore import DRILL_PRACTICE, DeckStore
 
-SAMPLES = {
-    "blue": "蓝色研究卡组",
-    "demo": "基础机制练习",
-    "duel": "艾斯 vs 香克斯 · 研究构筑",
-    "reverse": "香克斯 vs 艾斯 · 研究构筑",
-    "ace": "艾斯 vs 香克斯 · 原构筑",
-    "shanks": "香克斯 vs 艾斯 · 原构筑",
-    "newgate": "白胡子 vs 香克斯 · 原构筑",
-    "baji": "巴基 vs 艾斯 · 原构筑",
-    "mihawk": "鹰眼 vs 路飞 · 原构筑",
-    "luffy": "路飞 vs 鹰眼 · 原构筑",
-    "yamato": "大和 vs 香克斯 · 原构筑",
-    "rbace": "红蓝艾斯 vs 香克斯 · 原构筑",
-    "sabo": "萨波 vs 香克斯 · 测试补 2 张 OP04-016",
-    "st01": "ST01 路飞 vs ST02 基德",
-    "st02": "ST02 基德 vs ST01 路飞",
-    "st03": "ST03 克洛克达尔 vs ST04 凯多",
-    "st04": "ST04 凯多 vs ST03 克洛克达尔",
-    "st05": "ST05 香克斯 vs ST02 基德",
-    "st06": "ST06 萨卡斯基 vs ST07 大妈",
-    "st07": "ST07 大妈 vs ST06 萨卡斯基",
-    "st08": "ST08 路飞 vs ST09 大和",
-    "st09": "ST09 大和 vs ST08 路飞",
-}
+
+def playable(client: Client, store: DeckStore) -> dict[str, str]:
+    return {d["id"]: d["name"] for d in store.list(client)["decks"] if d["valid"]}
 
 
 def random_policy(policy_seed: int) -> Policy:
@@ -48,12 +28,12 @@ def random_policy(policy_seed: int) -> Policy:
     return policy
 
 
-def play_chunk(indices: list[int], output: Path | None, sample: str) -> list[tuple[int, int, int]]:
+def play_chunk(indices: list[int], output: Path | None, setup: Json) -> list[tuple[int, int, int]]:
     # Never share a pipe or Client across process boundaries.
     scores = []
     with Client() as host:
         for i in indices:
-            state = host.new("match", seed=17001 + i, first=i % 2, sample=sample)
+            state = host.new("match", seed=17001 + i, first=i % 2, setup=setup)
             policies = (random_policy(101 + 2*i), random_policy(202 + 2*i))
             end, trajectory = rollout(host, "match", state, policies)
             if output is not None:
@@ -75,21 +55,33 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--games", type=int, default=2)
     parser.add_argument("--workers", type=int, default=1)
-    parser.add_argument("--sample", choices=tuple(SAMPLES), default="demo",
-                        help=" / ".join(f"{name} = {label}" for name, label in SAMPLES.items()))
+    parser.add_argument("--list-decks", action="store_true", help="列出能对战的热门套牌和自建套牌")
+    parser.add_argument("--sample", default=DRILL_PRACTICE.split(",")[0], metavar="A:B",
+                        help="两副套牌的 ID，以英文冒号分隔。可用 --list-decks 查看")
     parser.add_argument("--out", type=Path, help="Opt in to saving private logs to this folder")
     args = parser.parse_args()
     if args.games < 1 or not 1 <= args.workers <= args.games:
         parser.error("Expected 1 <= workers <= games")
+    with Client() as host:
+        store = DeckStore()
+        decks = playable(host, store)
+        if args.list_decks:
+            for key, name in decks.items():
+                print(key, name)
+            return
+        pair = args.sample.split(":")
+        if len(pair) != 2 or any(k not in decks for k in pair):
+            parser.error("请用 --list-decks 核对两个可用的卡组 ID")
+        setup = store.setup(host, *pair)
     if args.out is not None:
         args.out.mkdir(parents=True, exist_ok=True)
     chunks = [list(range(i, args.games, args.workers)) for i in range(args.workers)]
     if args.workers == 1:
-        scores = play_chunk(chunks[0], args.out, args.sample)
+        scores = play_chunk(chunks[0], args.out, setup)
     else:
         with ProcessPoolExecutor(max_workers=args.workers,
                                  mp_context=multiprocessing.get_context("spawn")) as pool:
-            tasks = [pool.submit(play_chunk, chunk, args.out, args.sample) for chunk in chunks]
+            tasks = [pool.submit(play_chunk, chunk, args.out, setup) for chunk in chunks]
             scores = [row for task in tasks for row in task.result()]
     print(json.dumps({"games": len(scores), "steps": sum(row[2] for row in scores),
                       "seat0Wins": sum(row[1] == 0 for row in scores),

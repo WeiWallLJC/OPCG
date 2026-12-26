@@ -8,18 +8,11 @@ internal static class Program
     internal static Setup Sample(string name)=>name switch{
         "demo"=>Samples.Demo(),"blue"=>Samples.Blue(Table),
         "duel" or "reverse"=>DuelCatalog.Build(Table,name=="reverse"),
-        "ace" or "newgate" or "yamato" or "rbace"=>CardLibrary.Current.Value.Pair(name,"shanks"),
-        "sabo"=>CardLibrary.Current.Value.SaboTrial(),
-        "st01" or "st02"=>CardLibrary.Current.Value.Pair(name,name=="st01"?"st02":"st01"),
-        "st03" or "st04"=>CardLibrary.Current.Value.Pair(name,name=="st03"?"st04":"st03"),
-        "st05"=>CardLibrary.Current.Value.Pair(name,"st02"),
-        "st06" or "st07"=>CardLibrary.Current.Value.Pair(name,name=="st06"?"st07":"st06"),
-        "st08" or "st09"=>CardLibrary.Current.Value.Pair(name,name=="st08"?"st09":"st08"),
-        "shanks" or "baji"=>CardLibrary.Current.Value.Pair(name,"ace"),
-        "mihawk" or "luffy"=>CardLibrary.Current.Value.Pair(name,name=="mihawk"?"luffy":"mihawk"),
-        _=>throw new RuleException("sample","未知示例牌组")};
+        _=>SampleDecks.Build(name)};
     static void CheckPool(int rounds)
     {
+        TurnWindowsTests.Run();BasicsWindowsTests.Run();
+        RuleFactsTests.Run();
         DeckWindowTests.Run();BrothersTests.Run();CostWindowTests.Run();
         WhiteStarterTests.Run();SongTests.Run();NextStartersTests.Run();
         Pack22Tests.Run();Pack27Tests.Run();Pack31Tests.Run();Pack37Tests.Run();
@@ -50,7 +43,7 @@ internal static class Program
             switch(args.FirstOrDefault()){
                 case "serve":new Server().Run();break;
                 case "audit-pool":EffectEntryTests.Run();CheckPool(12);break;
-                case "test":CatalogTests.Run();AutoCatalogTests.Run();ScenarioTests.Run();DuelTests.Run();DonTests.Run();Console.WriteLine("PASS catalog, scenarios & duel");IntegrationTests.Run();
+                case "test":SampledForkTests.Run();CatalogTests.Run();AutoCatalogTests.Run();ScenarioTests.Run();DuelTests.Run();DonTests.Run();Console.WriteLine("PASS catalog, scenarios & duel");IntegrationTests.Run();
                     ExpandedGreenTests.Run(Sample("shanks"));ExpandedRedTests.Run(Sample("ace"));NewgateTests.Run(Sample("newgate"));
                     BuggyTests.Run(Sample("baji"));SlashTests.Run(Sample("mihawk"));WanoTests.Run(Sample("yamato"));
                     TwinTests.Run(Sample("rbace"));LifeTests.Run(Sample("sabo"));StarterTests.Run(Sample("st01"));
@@ -95,6 +88,7 @@ internal sealed class Server
     readonly Dictionary<string,Setup> samples=[];
     static string Text(JsonElement obj,string key)=>obj.GetProperty(key).GetString()??throw new RuleException("field",key);
     static int Number(JsonElement obj,string key)=>obj.GetProperty(key).GetInt32();
+    static bool Compact(JsonElement obj)=>obj.TryGetProperty("compact",out var option) && option.GetBoolean();
     Status Put(string key,Game game){
         if(key.Length is 0 or >64 || key.Any(ch=>!char.IsAsciiLetterOrDigit(ch)&&ch!='-'&&ch!='_'))
             throw new RuleException("handle","对局名格式无效");
@@ -109,6 +103,7 @@ internal sealed class Server
             if(child || requests.GetArrayLength()>512)throw new RuleException("batch","单批最多 512 条，不支持嵌套");
             return requests.EnumerateArray().Select(m=>Handle(m,true)).ToArray();
         }
+        if(op is "cardCatalog" or "cardRules" or "deckCheck" or "deckSetup")return Workshop.Request(op,msg);
         if(op=="validate"){
             var candidate=msg.GetProperty("setup").Deserialize<Setup>(Wire.Json)!;
             Rulebook.Validate(candidate);return new{valid=true,version=Rulebook.Version};
@@ -128,17 +123,48 @@ internal sealed class Server
         if(!games.TryGetValue(id,out var game))throw new RuleException("gameNotFound","对局不存在");
         switch(op){
         case "observe":return game.Observe(Number(msg,"seat"));
+        case "decision":return game.Decision(Compact(msg));
+        case "drillWindows":
+            return game.DrillWindows(Number(msg,"seed"),Number(msg,"count"),Number(msg,"first"),
+                Number(msg,"samples"),Number(msg,"salt"),!msg.TryGetProperty("score",out var grade) || grade.GetBoolean());
+        case "turnWindows":
+            return game.TurnWindows(Number(msg,"seed"),Number(msg,"count"),Number(msg,"first"),
+                Number(msg,"samples"),Number(msg,"salt"),!msg.TryGetProperty("score",out var score) || score.GetBoolean());
+        case "basicsWindows":
+            return game.BasicsWindows(Number(msg,"seed"),Number(msg,"count"),Number(msg,"first"),
+                Number(msg,"samples"),Number(msg,"salt"),!msg.TryGetProperty("score",out var basicGrade) || basicGrade.GetBoolean());
+        case "drillReplay":
+            var cursor=game.DrillReplay(Number(msg,"seed"),Number(msg,"first"),Number(msg,"revision"));
+            if(!msg.TryGetProperty("to",out _))return cursor.Export();
+            var snapshot=cursor.DrillCursor();
+            Put(Text(msg,"to"),cursor);
+            return snapshot;
+        case "playout":return game.Playout(Number(msg,"seed"));
         case "status":return game.Status;
-        case "estimate":
+        case "estimate":case "sampledFork":
+            if(msg.TryGetProperty("rivalDeck",out var rival)){
+                if(op!="sampledFork" || msg.TryGetProperty("assumeDecks",out _) ||
+                    msg.TryGetProperty("hypothesis",out _) || rival.ValueKind!=JsonValueKind.Array ||
+                    rival.GetArrayLength()!=50 || rival.EnumerateArray().Any(x=>x.ValueKind!=JsonValueKind.String))
+                    throw new RuleException("knowledge","闭牌表推演仅接受对方的 50 张主牌假设，不可混用其他构筑来源");
+                return Put(Text(msg,"to"),game.ClosedFork(Number(msg,"seat"),Number(msg,"revision"),
+                    Number(msg,"seed"),rival.EnumerateArray().Select(x=>x.GetString()!).ToArray()));
+            }
             bool open=msg.TryGetProperty("assumeDecks",out var assumed) && assumed.GetString()=="open";
             var hypothesis=msg.TryGetProperty("hypothesis",out var h)?h.Deserialize<Setup>(Wire.Json):null;
+            if(op=="sampledFork"){
+                if(!open && assumed.ValueKind!=JsonValueKind.Undefined)
+                    throw new RuleException("knowledge","采样须明确使用公开构筑，或仅提供构筑假设");
+                return Put(Text(msg,"to"),game.SampledFork(Number(msg,"seat"),Number(msg,"revision"),Number(msg,"seed"),open,hypothesis));
+            }
             return game.Estimate(Number(msg,"seat"),Number(msg,"revision"),Number(msg,"seed"),
                 Number(msg,"samples"),open,hypothesis,msg.TryGetProperty("keys",out var keys)?keys.Deserialize<string[]>(Wire.Json):null);
-        case "step":
+        case "step":case "act":
             var next=game.Step(Number(msg,"seat"),Number(msg,"revision"),Text(msg,"key"),
                 msg.TryGetProperty("analysis",out var a)?a:null,
                 msg.TryGetProperty("donIds",out var ids)?ids.Deserialize<int[]>(Wire.Json):null);
-            games[id]=next;return next.Status;
+            var result=op=="act"?next.Decision(Compact(msg)):next.Status;
+            games[id]=next;return result;
         case "fork":return Put(Text(msg,"to"),game);
         case "undo":
             var prev=game.Undo(Number(msg,"count"));games[id]=prev;return prev.Status;
@@ -149,7 +175,7 @@ internal sealed class Server
         }
     }
     static object Error(Exception e)=>new{ok=false,error=new{code=e is RuleException r?r.Code:"invalidRequest",message=e.Message}};
-    object Handle(JsonElement msg,bool child=false)
+    internal object Handle(JsonElement msg,bool child=false)
     {
         try{return new{ok=true,result=Request(msg,child)};}
         catch(Exception e)when(e is not OutOfMemoryException){return Error(e);}
